@@ -9,6 +9,52 @@
 // NSUserDefaults key holding a dictionary of controllerKey -> (sourceFlagString -> targetFlagNumber)
 static NSString* const kMappingsDefaultsKey = @"GLControllerMappings";
 
+// NSUserDefaults key holding a dictionary of controllerKey -> LI_CTYPE_* override
+static NSString* const kTypesDefaultsKey = @"GLControllerTypes";
+
+const NSInteger GLControllerTypeAuto = -1;
+
+// Maps GCController productCategory / vendorName substrings to the controller
+// type we report to the host. Matching is case-insensitive and the first match
+// wins, so put more specific strings first. To add a pad, check the
+// "Controller detected" log line for its productCategory and vendorName and add
+// an entry here, or pick its type in the GameLink controller settings.
+typedef struct {
+    const char* substring;
+    uint8_t type;
+} ControllerTypeMatch;
+
+static const ControllerTypeMatch kControllerTypeTable[] = {
+    // Nintendo: "Switch Pro Controller", "Nintendo Switch Joy-Con (L/R)",
+    // Nintendo Switch Online pads, and third-party pads in Switch mode such as
+    // the 8BitDo Ultimate, which present themselves as a "Pro Controller".
+    { "Switch",         LI_CTYPE_NINTENDO },
+    { "Joy-Con",        LI_CTYPE_NINTENDO },
+    { "Nintendo",       LI_CTYPE_NINTENDO },
+    { "Pro Controller", LI_CTYPE_NINTENDO },
+
+    // PlayStation
+    { "DualSense",      LI_CTYPE_PS },
+    { "DualShock",      LI_CTYPE_PS },
+    { "PlayStation",    LI_CTYPE_PS },
+
+    // Xbox
+    { "Xbox",           LI_CTYPE_XBOX },
+};
+
+static uint8_t controllerTypeForStrings(NSString* productCategory, NSString* vendorName)
+{
+    for (NSString* str in @[ productCategory ?: @"", vendorName ?: @"" ]) {
+        for (size_t i = 0; i < sizeof(kControllerTypeTable) / sizeof(kControllerTypeTable[0]); i++) {
+            NSString* needle = @(kControllerTypeTable[i].substring);
+            if ([str rangeOfString:needle options:NSCaseInsensitiveSearch].location != NSNotFound) {
+                return kControllerTypeTable[i].type;
+            }
+        }
+    }
+    return LI_CTYPE_UNKNOWN;
+}
+
 @implementation ControllerButtonRemap
 
 + (NSArray<NSDictionary *> *)remappableButtons {
@@ -129,8 +175,93 @@ static NSString* const kMappingsDefaultsKey = @"GLControllerMappings";
 }
 
 + (NSArray<NSString *> *)savedControllerKeys {
-    NSDictionary* all = [[NSUserDefaults standardUserDefaults] dictionaryForKey:kMappingsDefaultsKey];
-    return all.allKeys ?: @[];
+    NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
+    NSMutableOrderedSet<NSString *>* keys = [NSMutableOrderedSet orderedSet];
+    [keys addObjectsFromArray:[defaults dictionaryForKey:kMappingsDefaultsKey].allKeys ?: @[]];
+    [keys addObjectsFromArray:[defaults dictionaryForKey:kTypesDefaultsKey].allKeys ?: @[]];
+    return keys.array;
+}
+
+#pragma mark - Controller type
+
++ (NSArray<NSDictionary *> *)typeChoices {
+    static NSArray* choices;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        choices = @[
+            @{@"type": @(GLControllerTypeAuto),  @"name": @"Automatic"},
+            @{@"type": @(LI_CTYPE_NINTENDO),     @"name": @"Nintendo (Switch Pro)"},
+            @{@"type": @(LI_CTYPE_PS),           @"name": @"PlayStation (DualSense)"},
+            @{@"type": @(LI_CTYPE_XBOX),         @"name": @"Xbox"},
+        ];
+    });
+    return choices;
+}
+
++ (NSString *)nameForType:(NSInteger)type {
+    for (NSDictionary* choice in [self typeChoices]) {
+        if ([choice[@"type"] integerValue] == type) {
+            return choice[@"name"];
+        }
+    }
+    return @"Unknown";
+}
+
++ (uint8_t)detectedTypeForGamepad:(GCController *)controller {
+    if (@available(iOS 14.0, tvOS 14.0, *)) {
+        // Profile classes are the most reliable signal for Xbox and PlayStation
+        if ([controller.extendedGamepad isKindOfClass:[GCXboxGamepad class]]) {
+            return LI_CTYPE_XBOX;
+        }
+        if ([controller.extendedGamepad isKindOfClass:[GCDualShockGamepad class]]) {
+            return LI_CTYPE_PS;
+        }
+        if (@available(iOS 14.5, tvOS 14.5, *)) {
+            if ([controller.extendedGamepad isKindOfClass:[GCDualSenseGamepad class]]) {
+                return LI_CTYPE_PS;
+            }
+        }
+        // There is no profile class for Nintendo pads, so fall back to the
+        // product category and vendor name strings.
+        return controllerTypeForStrings(controller.productCategory, controller.vendorName);
+    }
+    return LI_CTYPE_UNKNOWN;
+}
+
++ (NSInteger)typeOverrideForControllerKey:(NSString *)key {
+    if (key == nil) {
+        return GLControllerTypeAuto;
+    }
+    NSNumber* stored = [[NSUserDefaults standardUserDefaults] dictionaryForKey:kTypesDefaultsKey][key];
+    if (![stored isKindOfClass:[NSNumber class]]) {
+        return GLControllerTypeAuto;
+    }
+    return stored.integerValue;
+}
+
++ (void)saveTypeOverride:(NSInteger)type forControllerKey:(NSString *)key {
+    if (key == nil) {
+        return;
+    }
+    NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
+    NSMutableDictionary* all = [[defaults dictionaryForKey:kTypesDefaultsKey] mutableCopy];
+    if (all == nil) {
+        all = [NSMutableDictionary dictionary];
+    }
+    if (type == GLControllerTypeAuto) {
+        [all removeObjectForKey:key];
+    } else {
+        all[key] = @(type);
+    }
+    [defaults setObject:all forKey:kTypesDefaultsKey];
+}
+
++ (uint8_t)reportedTypeForGamepad:(GCController *)controller {
+    NSInteger override = [self typeOverrideForControllerKey:[self keyForGamepad:controller]];
+    if (override != GLControllerTypeAuto) {
+        return (uint8_t)override;
+    }
+    return [self detectedTypeForGamepad:controller];
 }
 
 @end

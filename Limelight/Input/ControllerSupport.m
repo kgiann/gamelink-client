@@ -24,48 +24,6 @@ static const double MOUSE_SPEED_DIVISOR = 1.25;
 #define ARRIVAL_RETRY_INTERVAL_MS 500
 #define ARRIVAL_MAX_RETRIES       10
 
-// Maps GCController productCategory / vendorName substrings to the controller
-// type we report to the host. The host uses this to pick the virtual pad it
-// emulates (Sunshine "auto": Nintendo -> Switch Pro, PS -> DualSense, Xbox ->
-// Xbox Series). Matching is case-insensitive and the first match wins, so put
-// more specific strings first. To add a pad, check the "Controller detected"
-// log line for its productCategory and vendorName and add an entry here.
-typedef struct {
-    const char* substring;
-    uint8_t type;
-} ControllerTypeMatch;
-
-static const ControllerTypeMatch kControllerTypeTable[] = {
-    // Nintendo: "Switch Pro Controller", "Nintendo Switch Joy-Con (L/R)",
-    // Nintendo Switch Online pads, and third-party pads in Switch mode such as
-    // the 8BitDo Ultimate, which present themselves as a "Pro Controller".
-    { "Switch",         LI_CTYPE_NINTENDO },
-    { "Joy-Con",        LI_CTYPE_NINTENDO },
-    { "Nintendo",       LI_CTYPE_NINTENDO },
-    { "Pro Controller", LI_CTYPE_NINTENDO },
-
-    // PlayStation
-    { "DualSense",      LI_CTYPE_PS },
-    { "DualShock",      LI_CTYPE_PS },
-    { "PlayStation",    LI_CTYPE_PS },
-
-    // Xbox
-    { "Xbox",           LI_CTYPE_XBOX },
-};
-
-static uint8_t controllerTypeForStrings(NSString* productCategory, NSString* vendorName)
-{
-    for (NSString* str in @[ productCategory ?: @"", vendorName ?: @"" ]) {
-        for (size_t i = 0; i < sizeof(kControllerTypeTable) / sizeof(kControllerTypeTable[0]); i++) {
-            NSString* needle = @(kControllerTypeTable[i].substring);
-            if ([str rangeOfString:needle options:NSCaseInsensitiveSearch].location != NSNotFound) {
-                return kControllerTypeTable[i].type;
-            }
-        }
-    }
-    return LI_CTYPE_UNKNOWN;
-}
-
 @implementation ControllerSupport {
     id _controllerConnectObserver;
     id _controllerDisconnectObserver;
@@ -663,28 +621,13 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
                 capabilities |= LI_CCAP_TOUCHPAD;
             }
             
-            // Profile classes are the most reliable signal for Xbox and PlayStation
-            if ([controller.extendedGamepad isKindOfClass:[GCXboxGamepad class]]) {
-                type = LI_CTYPE_XBOX;
-            }
-            else if ([controller.extendedGamepad isKindOfClass:[GCDualShockGamepad class]]) {
-                type = LI_CTYPE_PS;
-            }
+            // Detected from the profile class or name strings, unless the user
+            // picked a type for this controller in the GameLink settings.
+            type = [ControllerButtonRemap reportedTypeForGamepad:controller];
             
-            if (@available(iOS 14.5, tvOS 14.5, *)) {
-                if ([controller.extendedGamepad isKindOfClass:[GCDualSenseGamepad class]]) {
-                    type = LI_CTYPE_PS;
-                }
-            }
-            
-            // There is no profile class for Nintendo pads, so fall back to the
-            // product category and vendor name strings.
-            if (type == LI_CTYPE_UNKNOWN) {
-                type = controllerTypeForStrings(controller.productCategory, controller.vendorName);
-            }
-            
-            Log(LOG_I, @"Controller detected: player %d, productCategory \"%@\", vendorName \"%@\", type %d",
-                limeController.playerIndex, controller.productCategory, controller.vendorName, type);
+            Log(LOG_I, @"Controller detected: player %d, productCategory \"%@\", vendorName \"%@\", type %d (detected %d)",
+                limeController.playerIndex, controller.productCategory, controller.vendorName, type,
+                [ControllerButtonRemap detectedTypeForGamepad:controller]);
             
             // Detect supported haptics localities
             if (controller.haptics) {

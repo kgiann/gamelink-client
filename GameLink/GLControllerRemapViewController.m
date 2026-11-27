@@ -6,6 +6,7 @@
 #import "GLControllerRemapViewController.h"
 #import "GLControllerNavigator.h"
 #import "ControllerButtonRemap.h"
+#include "Limelight.h"
 
 #if TARGET_OS_TV
 #define GL_GROUPED_TABLE_STYLE UITableViewStyleGrouped
@@ -61,6 +62,70 @@
     int flag = [_options[indexPath.row][@"flag"] intValue];
     if (self.onPick) {
         self.onPick(flag);
+    }
+    [self.navigationController popViewControllerAnimated:YES];
+}
+
+@end
+
+#pragma mark - Controller type picker
+
+// Pushed selection list of controller types (Automatic first). Reports the
+// picked type through its completion block.
+@interface GLControllerTypePickerViewController : UITableViewController
+@property (nonatomic, copy) void (^onPick)(NSInteger type);
+- (instancetype)initWithCurrentType:(NSInteger)currentType detectedName:(NSString *)detectedName;
+@end
+
+@implementation GLControllerTypePickerViewController {
+    NSArray<NSDictionary *>* _options;
+    NSInteger _currentType;
+    NSString* _detectedName;
+}
+
+- (instancetype)initWithCurrentType:(NSInteger)currentType detectedName:(NSString *)detectedName {
+    self = [super initWithStyle:GL_GROUPED_TABLE_STYLE];
+    if (self) {
+        _options = [ControllerButtonRemap typeChoices];
+        _currentType = currentType;
+        _detectedName = [detectedName copy];
+        self.title = @"Report to Host As";
+    }
+    return self;
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    return _options.count;
+}
+
+- (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
+    return @"The host emulates this kind of controller for it. Only Nintendo (Switch Pro) "
+            "and PlayStation (DualSense) pads show their battery in Steam. Applies from "
+            "the next time the controller connects to a stream.";
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    static NSString* identifier = @"typeCell";
+    UITableViewCell* cell = [tableView dequeueReusableCellWithIdentifier:identifier];
+    if (cell == nil) {
+        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1
+                                      reuseIdentifier:identifier];
+    }
+    NSDictionary* option = _options[indexPath.row];
+    NSInteger type = [option[@"type"] integerValue];
+    cell.textLabel.text = option[@"name"];
+    cell.detailTextLabel.text = (type == GLControllerTypeAuto) ? _detectedName : nil;
+    cell.accessoryType = (type == _currentType)
+        ? UITableViewCellAccessoryCheckmark
+        : UITableViewCellAccessoryNone;
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    NSInteger type = [_options[indexPath.row][@"type"] integerValue];
+    if (self.onPick) {
+        self.onPick(type);
     }
     [self.navigationController popViewControllerAnimated:YES];
 }
@@ -182,12 +247,20 @@
 
 #pragma mark - Controller highlight
 
+// Rows are numbered across both sections for controller navigation: the button
+// rows first, then the controller type row (section 1) at index _outputs.count.
+- (BOOL)isTypeRow:(NSInteger)row {
+    return row == (NSInteger)_outputs.count;
+}
+
 - (void)highlightRow:(NSInteger)row {
     if (row < 0) row = 0;
-    if (row >= (NSInteger)_outputs.count) row = _outputs.count - 1;
+    if (row > (NSInteger)_outputs.count) row = _outputs.count;
     _highlightedRow = row;
 
-    NSIndexPath* indexPath = [NSIndexPath indexPathForRow:row inSection:0];
+    NSIndexPath* indexPath = [self isTypeRow:row]
+        ? [NSIndexPath indexPathForRow:0 inSection:1]
+        : [NSIndexPath indexPathForRow:row inSection:0];
     [self.tableView selectRowAtIndexPath:indexPath
                                 animated:NO
                           scrollPosition:UITableViewScrollPositionMiddle];
@@ -275,6 +348,10 @@
     if (_capturing) {
         return;
     }
+    if ([self isTypeRow:_highlightedRow]) {
+        [self showTypePicker];
+        return;
+    }
     [self beginCaptureForRow:_highlightedRow];
 }
 
@@ -300,7 +377,7 @@
 - (void)resetTapped {
     UIAlertController* confirm =
         [UIAlertController alertControllerWithTitle:@"Reset Mapping"
-                                            message:@"Restore all buttons on this controller to their defaults?"
+                                            message:@"Restore all buttons and the controller type on this controller to their defaults?"
                                      preferredStyle:UIAlertControllerStyleAlert];
     [confirm addAction:[UIAlertAction actionWithTitle:@"Cancel"
                                                 style:UIAlertActionStyleCancel
@@ -310,28 +387,80 @@
                                               handler:^(UIAlertAction* action) {
         [self->_mapping removeAllObjects];
         [ControllerButtonRemap clearMappingForControllerKey:self->_key];
+        [ControllerButtonRemap saveTypeOverride:GLControllerTypeAuto forControllerKey:self->_key];
         [self.tableView reloadData];
     }]];
     [self presentViewController:confirm animated:YES completion:nil];
 }
 
+#pragma mark - Controller type
+
+// Name of the type detected for a connected controller with this key, or nil.
+- (NSString *)detectedTypeName {
+    for (GCController* controller in [GCController controllers]) {
+        if ([[ControllerButtonRemap keyForGamepad:controller] isEqualToString:_key]) {
+            uint8_t detected = [ControllerButtonRemap detectedTypeForGamepad:controller];
+            return detected == LI_CTYPE_UNKNOWN ? @"Not recognised" : [ControllerButtonRemap nameForType:detected];
+        }
+    }
+    return nil;
+}
+
+- (void)showTypePicker {
+    GLControllerTypePickerViewController* picker =
+        [[GLControllerTypePickerViewController alloc] initWithCurrentType:[ControllerButtonRemap typeOverrideForControllerKey:_key]
+                                                             detectedName:[self detectedTypeName]];
+    __weak GLControllerRemapViewController* weakSelf = self;
+    picker.onPick = ^(NSInteger type) {
+        GLControllerRemapViewController* strongSelf = weakSelf;
+        if (strongSelf == nil) {
+            return;
+        }
+        [ControllerButtonRemap saveTypeOverride:type forControllerKey:strongSelf->_key];
+        [strongSelf.tableView reloadData];
+    };
+    [self.navigationController pushViewController:picker animated:YES];
+}
+
 #pragma mark - Table view
 
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
+    return 2;
+}
+
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    return _outputs.count;
+    return section == 0 ? _outputs.count : 1;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
-    return @"Output  ◄  Physical Button";
+    return section == 0 ? @"Output  ◄  Physical Button" : @"Host";
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
+    if (section == 1) {
+        return @"Which controller the host emulates for this one.";
+    }
     return @"Each row is a host output. With a controller: D-pad to move, A to "
             "select an output, then press the physical button that should trigger "
             "it. B cancels or goes back.";
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (indexPath.section == 1) {
+        static NSString* typeIdentifier = @"typeCell";
+        UITableViewCell* cell = [tableView dequeueReusableCellWithIdentifier:typeIdentifier];
+        if (cell == nil) {
+            cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1
+                                          reuseIdentifier:typeIdentifier];
+        }
+        NSInteger type = [ControllerButtonRemap typeOverrideForControllerKey:_key];
+        cell.textLabel.text = @"Report to Host As";
+        cell.detailTextLabel.text = [ControllerButtonRemap nameForType:type];
+        cell.detailTextLabel.textColor = (type != GLControllerTypeAuto) ? [UIColor systemBlueColor] : [UIColor secondaryLabelColor];
+        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+        return cell;
+    }
+
     static NSString* identifier = @"outputCell";
     UITableViewCell* cell = [tableView dequeueReusableCellWithIdentifier:identifier];
     if (cell == nil) {
@@ -353,6 +482,12 @@
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
+
+    if (indexPath.section == 1) {
+        _highlightedRow = _outputs.count;
+        [self showTypePicker];
+        return;
+    }
 
     int output = [_outputs[indexPath.row][@"flag"] intValue];
 

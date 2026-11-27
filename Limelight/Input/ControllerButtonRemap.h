@@ -39,8 +39,34 @@ NS_ASSUME_NONNULL_BEGIN
 // Removes any saved mapping for a controller key.
 + (void)clearMappingForControllerKey:(NSString *)key;
 
-// All controller keys that currently have a saved mapping.
+// All controller keys that currently have a saved mapping or type override.
 + (NSArray<NSString *> *)savedControllerKeys;
+
+// Controller type reported to the host (LI_CTYPE_*). The host picks the
+// virtual pad it emulates from it: Nintendo -> Switch Pro, PlayStation ->
+// DualSense, Xbox -> Xbox controller.
+
+// Value meaning "no override, report the detected type".
+extern const NSInteger GLControllerTypeAuto;
+
+// Ordered list of type choices for the UI, Auto first.
+// Each entry: @{ @"type": NSNumber(NSInteger), @"name": NSString }
++ (NSArray<NSDictionary *> *)typeChoices;
+
+// Human-readable name for a type (GLControllerTypeAuto or LI_CTYPE_*).
++ (NSString *)nameForType:(NSInteger)type;
+
+// Type detected from the gamepad's profile class, product category and vendor name.
++ (uint8_t)detectedTypeForGamepad:(GCController *)controller;
+
+// Saved override for a controller key, or GLControllerTypeAuto.
++ (NSInteger)typeOverrideForControllerKey:(NSString *)key;
+
+// Saves an override; GLControllerTypeAuto removes it.
++ (void)saveTypeOverride:(NSInteger)type forControllerKey:(NSString *)key;
+
+// Type to report for a gamepad: its override if one is saved, else the detected type.
++ (uint8_t)reportedTypeForGamepad:(GCController *)controller;
 
 @end
 
