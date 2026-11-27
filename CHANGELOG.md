@@ -5,6 +5,15 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
 
 ## [main]
 
+### Controller type chosen per controller
+- Was: the type reported to the host came only from detection, so a pad GameController could not identify was
+  "unknown", and there was no way to make the host emulate a different controller.
+- Now: each controller's remap screen has a "Report to Host As" row (Automatic, Nintendo, PlayStation, Xbox), saved per
+  controller model in `GLControllerTypes` next to its button mapping and applied when the controller's arrival is
+  reported. Detection moved from `ControllerSupport` into `ControllerButtonRemap` so the screen can show what
+  Automatic resolves to. With the host's `gamepad = auto`, the type picks the emulated pad.
+- Checked: GameLink and GameLink TV build. Not yet checked on a device.
+
 ### UIScene life cycle (launch crash on iOS 27)
 - Was: GameLink trapped at launch on iOS 27 ("UIScene life cycle is required for apps built with this SDK"),
   because the app still used `UIMainStoryboardFile` and an app-delegate window.
