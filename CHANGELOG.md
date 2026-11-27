@@ -5,6 +5,21 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
 
 ## [main]
 
+### UIScene life cycle (launch crash on iOS 27)
+- Was: GameLink trapped at launch on iOS 27 ("UIScene life cycle is required for apps built with this SDK"),
+  because the app still used `UIMainStoryboardFile` and an app-delegate window.
+- Now: `GameLink-Info.plist` and `GameLinkTV-Info.plist` declare a single-scene `UIApplicationSceneManifest`
+  (`UISceneStoryboardFile` GameLink / GameLinkTV, delegate `GLSceneDelegate`) instead of `UIMainStoryboardFile`.
+  `GLSceneDelegate` (in `GameLink/AppDelegate.m`, so no project file change) applies the dark style, hands the
+  scene's window to `AppDelegate.window` for shared code that still reads it (tvOS display-mode switching in
+  `StreamFrameViewController`, `keyWindow` users), and saves Core Data on `sceneDidEnterBackground:`.
+  App-level notifications (`UIApplicationDidBecomeActive`, `DidEnterBackground`) are still posted, so
+  `GLLaunchViewController`'s reconnect logic is unchanged.
+- Checked: both targets build; GameLink launches on the iOS 27 simulator and survives a background/foreground
+  cycle; GameLink TV launches on a tvOS 18.2 simulator (no tvOS 27 runtime installed). Needs a device check:
+  stream start/stop and reconnect after backgrounding on iPhone and Apple TV, and HDR/frame-rate switching on
+  Apple TV.
+
 ### Leave the host app running on disconnect (Plan v2, phase 0)
 - Was: the client sent `/cancel` (quit host app) when the stream ended, when the app went to the background and
   when it terminated, so every disconnect killed the game on the host.

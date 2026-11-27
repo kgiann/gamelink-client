@@ -5,6 +5,40 @@
 
 #import "AppDelegate.h"
 
+// Scene delegate for the single window scene. UIKit creates the window from
+// UISceneStoryboardFile (Info.plist UIApplicationSceneManifest) and assigns it
+// to `window` before scene:willConnectToSession:options: is called. It lives in
+// this file so adding it needs no project file change.
+@interface GLSceneDelegate : UIResponder <UIWindowSceneDelegate>
+@property (strong, nonatomic) UIWindow *window;
+@end
+
+@implementation GLSceneDelegate
+
+- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)connectionOptions {
+    self.window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+
+    // Shared Moonlight code still finds the window through the app delegate
+    // (e.g. StreamFrameViewController's tvOS display-mode switching).
+    AppDelegate* appDelegate = (AppDelegate*)UIApplication.sharedApplication.delegate;
+    appDelegate.window = self.window;
+}
+
+- (void)sceneDidDisconnect:(UIScene *)scene {
+    AppDelegate* appDelegate = (AppDelegate*)UIApplication.sharedApplication.delegate;
+    if (appDelegate.window == self.window) {
+        appDelegate.window = nil;
+    }
+}
+
+- (void)sceneDidEnterBackground:(UIScene *)scene {
+    // applicationWillTerminate: is not guaranteed to run once suspended, so
+    // persist here too.
+    [(AppDelegate*)UIApplication.sharedApplication.delegate saveContext];
+}
+
+@end
+
 @implementation AppDelegate
 
 @synthesize managedObjectContext = _managedObjectContext;
@@ -18,9 +52,8 @@ static NSString* DB_NAME = @"GameLink_iOS.sqlite";
 #endif
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
-    if (@available(iOS 13.0, tvOS 13.0, *)) {
-        self.window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    }
+    // The window is created per scene by GLSceneDelegate (UIScene life cycle,
+    // required for apps built with the iOS/tvOS 27 SDK).
     return YES;
 }
 
