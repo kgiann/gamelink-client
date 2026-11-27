@@ -48,12 +48,29 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>${INFOPLIST_KEY_CFBundleDisplayName} uses the local network to connect to your gaming PC for streaming.</string>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>Default Configuration</string>
+					<key>UISceneDelegateClassName</key>
+					<string>GLSceneDelegate</string>
+					<key>UISceneStoryboardFile</key>
+					<string>GameLinkTV</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
 	<string>GameLinkTVLaunch</string>
-	<key>UIMainStoryboardFile</key>
-	<string>GameLinkTV</string>
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>
 		<string>arm64</string>

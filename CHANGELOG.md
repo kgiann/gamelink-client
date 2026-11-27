@@ -1,0 +1,75 @@
+# Changelog
+
+GameLink's changes on top of moonlight-ios, newest first. Each entry says what was wrong or missing, what changed
+(with the files or identifiers involved), and how it was checked. Upstream's own changes are not listed here.
+
+## [main]
+
+### UIScene life cycle (launch crash on iOS 27)
+- Was: GameLink trapped at launch on iOS 27 ("UIScene life cycle is required for apps built with this SDK"),
+  because the app still used `UIMainStoryboardFile` and an app-delegate window.
+- Now: `GameLink-Info.plist` and `GameLinkTV-Info.plist` declare a single-scene `UIApplicationSceneManifest`
+  (`UISceneStoryboardFile` GameLink / GameLinkTV, delegate `GLSceneDelegate`) instead of `UIMainStoryboardFile`.
+  `GLSceneDelegate` (in `GameLink/AppDelegate.m`, so no project file change) applies the dark style, hands the
+  scene's window to `AppDelegate.window` for shared code that still reads it (tvOS display-mode switching in
+  `StreamFrameViewController`, `keyWindow` users), and saves Core Data on `sceneDidEnterBackground:`.
+  App-level notifications (`UIApplicationDidBecomeActive`, `DidEnterBackground`) are still posted, so
+  `GLLaunchViewController`'s reconnect logic is unchanged.
+- Checked: both targets build; GameLink launches on the iOS 27 simulator and survives a background/foreground
+  cycle; GameLink TV launches on a tvOS 18.2 simulator (no tvOS 27 runtime installed). Needs a device check:
+  stream start/stop and reconnect after backgrounding on iPhone and Apple TV, and HDR/frame-rate switching on
+  Apple TV.
+
+### Leave the host app running on disconnect (Plan v2, phase 0)
+- Was: the client sent `/cancel` (quit host app) when the stream ended, when the app went to the background and
+  when it terminated, so every disconnect killed the game on the host.
+- Now: no automatic `/cancel`. `GLLaunchViewController` no longer calls it from `viewWillAppear:` or
+  `applicationDidEnterBackground:`; the terminate observer and `quitHostAppAndWait:` are removed (there was no
+  explicit "quit host app" button). Reconnecting resumes the running app: `StreamManager` sends `resume` when
+  `/serverinfo` reports `_SERVER_BUSY`. The host is now responsible for ending abandoned sessions.
+- Checked: GameLink and GameLink TV build; on an iOS 18.1 simulator the app launches and survives a
+  background/foreground cycle. Needs a device test with g1: background the app mid-game, reopen, the game resumes.
+
+### Controller quick wins (Plan v2, phase 2)
+- Was: every pad that was not Xbox or PlayStation was reported as `LI_CTYPE_UNKNOWN`, so the host had to be forced
+  to `gamepad = switch`. On iOS 14+ the on-screen controller was reported with type unknown and no buttons (its
+  `else` was attached to the `@available` check). Every pad, not just player 1, was merged with the on-screen
+  controller. The battery timer could be scheduled on a GCD thread with no run loop and never repeat. Arrival,
+  battery and touch used the GCController index rather than the host slot. Disconnecting a pad that never got a
+  slot cleared `1 << -1`.
+- Now (`Limelight/Input/ControllerSupport.m`): `kControllerTypeTable` / `controllerTypeForStrings` map
+  `productCategory` and `vendorName` substrings ("Switch", "Joy-Con", "Nintendo", "Pro Controller") to
+  `LI_CTYPE_NINTENDO`, after the Xbox/DualShock/DualSense profile class checks; each pad logs
+  `Controller detected: ... productCategory ... vendorName ... type`. `connectionEstablished` reports arrival for
+  all pads under the stream lock (`reportControllerArrivalLocked:`) and retries every 500 ms up to 10 times
+  (`reportPendingArrivals:`). The on-screen controller `else` now belongs to `if (controller)`. Only slot 0 is
+  merged with the on-screen controller. `hostIndexForController:` is used for arrival, battery and touch. The
+  battery timer runs on the main run loop, forces the first report and is invalidated on main. Disconnects of
+  unassigned pads are ignored.
+- Checked: both targets build; the type table passed a standalone test with Switch Pro, Joy-Con, Xbox, DualSense
+  and unknown strings. Needs a device test with `gamepad = auto` on the host: 8BitDo Ultimate detected as Switch
+  Pro with gyro and rumble, both pads present on the host at stream start without pressing a button, battery
+  visible, unplug/replug mid-stream keeps the slot and battery, and the GameSir G8+ strings from the log added to
+  the table if it is not detected as wanted.
+
+### Launch screen and tvOS polish
+- The launch icon stays up until the stream connects, and the launch screen and tvOS UI were tidied
+  (`GameLinkLaunch.storyboard`, `GameLinkTVLaunch.storyboard`).
+- The GameLink apps got their own version numbers.
+
+### Quitting the host app and cancelling a connection
+- The host app is quit when the stream ends, including when the user swipes the app away, and when the app enters
+  the background or terminates (`GLLaunchViewController` `quitHostAppAndWait:`).
+- The connecting stage can be cancelled.
+- A stream menu and the removal of "close game" were tried and reverted.
+
+### Stream settings and controller remapping
+- All stream configuration settings are available (`GLConnectionSettingsViewController`); saving them was simplified
+  and now shows on tvOS.
+- Game controller buttons can be remapped (`GLControllerRemapViewController`, `ControllerButtonRemap`).
+- The UI was made consistent between iOS and tvOS.
+
+### GameLink targets
+- A simplified one-host, one-app target, GameLink, was created on top of moonlight-ios, then a tvOS target,
+  GameLink TV, with their own app icon.
+- Streaming state is kept across app transitions: the app reconnects when it becomes active again.
