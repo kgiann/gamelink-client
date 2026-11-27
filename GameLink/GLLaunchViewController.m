@@ -139,16 +139,13 @@ typedef NS_ENUM(NSInteger, GLStreamingState) {
                                                  name: UIApplicationDidBecomeActiveNotification
                                                object: nil];
     
-    // Quit the host app when GameLink is backgrounded or terminated during an active stream.
+    // Track backgrounding so the stream reconnects (resumes) on return. The host
+    // app is deliberately left running: the host decides what to do with an
+    // abandoned session (GameLink Plan v2, phase 0).
     [[NSNotificationCenter defaultCenter] addObserver: self
                                              selector: @selector(applicationDidEnterBackground:)
                                                  name: UIApplicationDidEnterBackgroundNotification
                                                object: nil];
-    
-    [[NSNotificationCenter defaultCenter] addObserver:self
-                                             selector:@selector(applicationWillTerminate:)
-                                                 name:UIApplicationWillTerminateNotification
-                                               object:nil];
 }
 
 - (void)dealloc {
@@ -161,9 +158,9 @@ typedef NS_ENUM(NSInteger, GLStreamingState) {
     [self.navigationController setNavigationBarHidden:NO animated:animated];
 
     // Returning from stream or settings is handled by viewWillAppear/settingsDidSave.
+    // The host app keeps running; Connect resumes it.
     if (_streamingState == GLStreamingStateActive) {
         _streamingState = GLStreamingStateInactive;
-        [self quitHostAppAndWait:FALSE];
         [self showStreamEndedState];
     }
 }
@@ -592,8 +589,9 @@ typedef NS_ENUM(NSInteger, GLStreamingState) {
     [self startConnection];
 }
 
-// This fires when the home button is pressed. If we're actively streaming,
-// tell the host to quit the running app so it doesn't stay occupied.
+// This fires when the home button is pressed. The stream view controller tears
+// the stream down itself; here we only remember to reconnect on return. The host
+// app is left running, so the reconnect resumes it instead of relaunching.
 - (void)applicationDidEnterBackground:(NSNotification *)notification {
     // If we're mid-connect (not yet streaming), cancel it and reconnect when we
     // come back to the foreground.
@@ -608,58 +606,8 @@ typedef NS_ENUM(NSInteger, GLStreamingState) {
         return;
     }
 
-    Log(LOG_I, @"GameLink backgrounded -- quitting host app");
-    // Block until the quit request finishes; otherwise iOS tears the app down
-    // before the request is sent and the host is left occupied.
-    [self quitHostAppAndWait:YES];
+    Log(LOG_I, @"GameLink backgrounded -- leaving host app running, will resume on return");
     _streamingState = GLStreamingStateSuspended;
-}
-
-// NOTE: applicationDidEnterBackground is called before this one
-- (void)applicationWillTerminate:(NSNotification *)notification {
-    if (_streamingState != GLStreamingStateActive || _streamConfig == nil) {
-        return;
-    }
-
-    Log(LOG_I, @"Application terminating -- quitting host app");
-    // Block until the quit request finishes; otherwise iOS tears the app down
-    // before the request is sent and the host is left occupied.
-    [self quitHostAppAndWait:YES];
-}
-
-- (void)quitHostAppAndWait:(BOOL)wait {
-    NSString* host = [_streamConfig.host copy];
-    unsigned short httpsPort = _streamConfig.httpsPort;
-    NSData* serverCert = [_streamConfig.serverCert copy];
-
-    dispatch_semaphore_t sema = wait ? dispatch_semaphore_create(0) : NULL;
-
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        HttpManager* httpManager =
-            [[HttpManager alloc] initWithAddress:host
-                                       httpsPort:httpsPort
-                                      serverCert:serverCert];
-
-        HttpResponse* response = [[HttpResponse alloc] init];
-
-        HttpRequest* request =
-            [HttpRequest requestForResponse:response
-                             withUrlRequest:[httpManager newQuitAppRequest]];
-
-        [httpManager executeRequestSynchronously:request];
-
-        Log(LOG_I, @"Quit host app response: %d", response.statusCode);
-
-        if (sema != NULL) {
-            dispatch_semaphore_signal(sema);
-        }
-    });
-
-    if (wait) {
-        // Bounded by the underlying URL request timeout, so this won't hang
-        // indefinitely and keep iOS from terminating us.
-        dispatch_semaphore_wait(sema, DISPATCH_TIME_FOREVER);
-    }
 }
 
 #pragma mark - Error Helpers

@@ -20,6 +20,52 @@
 
 static const double MOUSE_SPEED_DIVISOR = 1.25;
 
+// How long to keep retrying controller arrival after the connection is up
+#define ARRIVAL_RETRY_INTERVAL_MS 500
+#define ARRIVAL_MAX_RETRIES       10
+
+// Maps GCController productCategory / vendorName substrings to the controller
+// type we report to the host. The host uses this to pick the virtual pad it
+// emulates (Sunshine "auto": Nintendo -> Switch Pro, PS -> DualSense, Xbox ->
+// Xbox Series). Matching is case-insensitive and the first match wins, so put
+// more specific strings first. To add a pad, check the "Controller detected"
+// log line for its productCategory and vendorName and add an entry here.
+typedef struct {
+    const char* substring;
+    uint8_t type;
+} ControllerTypeMatch;
+
+static const ControllerTypeMatch kControllerTypeTable[] = {
+    // Nintendo: "Switch Pro Controller", "Nintendo Switch Joy-Con (L/R)",
+    // Nintendo Switch Online pads, and third-party pads in Switch mode such as
+    // the 8BitDo Ultimate, which present themselves as a "Pro Controller".
+    { "Switch",         LI_CTYPE_NINTENDO },
+    { "Joy-Con",        LI_CTYPE_NINTENDO },
+    { "Nintendo",       LI_CTYPE_NINTENDO },
+    { "Pro Controller", LI_CTYPE_NINTENDO },
+
+    // PlayStation
+    { "DualSense",      LI_CTYPE_PS },
+    { "DualShock",      LI_CTYPE_PS },
+    { "PlayStation",    LI_CTYPE_PS },
+
+    // Xbox
+    { "Xbox",           LI_CTYPE_XBOX },
+};
+
+static uint8_t controllerTypeForStrings(NSString* productCategory, NSString* vendorName)
+{
+    for (NSString* str in @[ productCategory ?: @"", vendorName ?: @"" ]) {
+        for (size_t i = 0; i < sizeof(kControllerTypeTable) / sizeof(kControllerTypeTable[0]); i++) {
+            NSString* needle = @(kControllerTypeTable[i].substring);
+            if ([str rangeOfString:needle options:NSCaseInsensitiveSearch].location != NSNotFound) {
+                return kControllerTypeTable[i].type;
+            }
+        }
+    }
+    return LI_CTYPE_UNKNOWN;
+}
+
 @implementation ControllerSupport {
     id _controllerConnectObserver;
     id _controllerDisconnectObserver;
@@ -332,6 +378,13 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
     return mapped != nil ? mapped.intValue : flag;
 }
 
+// The gamepad number the host sees for this controller. Without
+// multi-controller support every pad is reported as player 1.
+-(uint8_t) hostIndexForController:(Controller*)controller
+{
+    return _multiController ? (uint8_t)controller.playerIndex : 0;
+}
+
 -(uint16_t) getActiveGamepadMask
 {
     return (_multiController ? _controllerNumbers : 1) | (_oscEnabled ? 1 : 0);
@@ -371,7 +424,7 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
             }
             
             // Player 1 is always present for OSC
-            LiSendMultiControllerEvent(_multiController ? controller.playerIndex : 0, [self getActiveGamepadMask],
+            LiSendMultiControllerEvent([self hostIndexForController:controller], [self getActiveGamepadMask],
                                        buttonFlags, leftTrigger, rightTrigger,
                                        leftStickX, leftStickY, rightStickX, rightStickY);
         }
@@ -453,6 +506,24 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
 {
     if (@available(iOS 14.0, tvOS 14.0, *)) {
         if (controller.gamepad.battery) {
+            // Arrival can be reported from a GCD worker thread (input handlers),
+            // whose run loop never runs, so a timer scheduled there would fire
+            // once and never again. Always schedule it on the main run loop.
+            if (![NSThread isMainThread]) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [self initializeControllerBattery:controller];
+                });
+                return;
+            }
+
+            // Restart cleanly if arrival is ever re-reported for this controller
+            [controller.batteryTimer invalidate];
+
+            // Force the first report even if the state matches the defaults
+            controller.lastBatteryLevel = -1.0f;
+
+            uint8_t hostIndex = [self hostIndexForController:controller];
+
             // Poll for updated battery status every 30 seconds
             controller.batteryTimer = [NSTimer scheduledTimerWithTimeInterval:30 repeats:YES block:^(NSTimer *timer) {
                 if (controller.lastBatteryState != controller.gamepad.battery.batteryState ||
@@ -475,7 +546,7 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
                             break;
                     }
                     
-                    LiSendControllerBatteryEvent(controller.playerIndex, batteryState, (uint8_t)(controller.gamepad.battery.batteryLevel * 100));
+                    LiSendControllerBatteryEvent(hostIndex, batteryState, (uint8_t)(controller.gamepad.battery.batteryLevel * 100));
                     
                     controller.lastBatteryState = controller.gamepad.battery.batteryState;
                     controller.lastBatteryLevel = controller.gamepad.battery.batteryLevel;
@@ -491,7 +562,17 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
 -(void) cleanupControllerBattery:(Controller*) controller
 {
     if (@available(iOS 14.0, tvOS 14.0, *)) {
-        [controller.batteryTimer invalidate];
+        NSTimer* timer = controller.batteryTimer;
+        controller.batteryTimer = nil;
+        // NSTimer must be invalidated on the thread it was scheduled on (main)
+        if ([NSThread isMainThread]) {
+            [timer invalidate];
+        }
+        else {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [timer invalidate];
+            });
+        }
     }
 }
 
@@ -582,6 +663,7 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
                 capabilities |= LI_CCAP_TOUCHPAD;
             }
             
+            // Profile classes are the most reliable signal for Xbox and PlayStation
             if ([controller.extendedGamepad isKindOfClass:[GCXboxGamepad class]]) {
                 type = LI_CTYPE_XBOX;
             }
@@ -594,6 +676,15 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
                     type = LI_CTYPE_PS;
                 }
             }
+            
+            // There is no profile class for Nintendo pads, so fall back to the
+            // product category and vendor name strings.
+            if (type == LI_CTYPE_UNKNOWN) {
+                type = controllerTypeForStrings(controller.productCategory, controller.vendorName);
+            }
+            
+            Log(LOG_I, @"Controller detected: player %d, productCategory \"%@\", vendorName \"%@\", type %d",
+                limeController.playerIndex, controller.productCategory, controller.vendorName, type);
             
             // Detect supported haptics localities
             if (controller.haptics) {
@@ -625,22 +716,22 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
                 capabilities |= LI_CCAP_BATTERY_STATE;
             }
         }
-        else {
-            // This is a virtual controller corresponding to our OSC
+    }
+    else {
+        // This is a virtual controller corresponding to our OSC
 
-            // TODO: Support various layouts and button labels on the OSC
-            type = LI_CTYPE_XBOX;
-            capabilities = 0;
-            supportedButtonFlags =
-                PLAY_FLAG | BACK_FLAG | UP_FLAG | DOWN_FLAG | LEFT_FLAG | RIGHT_FLAG |
-                LB_FLAG | RB_FLAG | LS_CLK_FLAG | RS_CLK_FLAG | A_FLAG | B_FLAG | X_FLAG | Y_FLAG;
-        }
+        // TODO: Support various layouts and button labels on the OSC
+        type = LI_CTYPE_XBOX;
+        capabilities = 0;
+        supportedButtonFlags =
+            PLAY_FLAG | BACK_FLAG | UP_FLAG | DOWN_FLAG | LEFT_FLAG | RIGHT_FLAG |
+            LB_FLAG | RB_FLAG | LS_CLK_FLAG | RS_CLK_FLAG | A_FLAG | B_FLAG | X_FLAG | Y_FLAG;
     }
 
     // Report the new controller to the host
     // NB: This will fail if the connection hasn't been fully established yet
     // and we will try again later.
-    if (LiSendControllerArrivalEvent(controller.playerIndex,
+    if (LiSendControllerArrivalEvent([self hostIndexForController:limeController],
                                      [self getActiveGamepadMask],
                                      type,
                                      supportedButtonFlags,
@@ -666,16 +757,16 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
     
     // If we went from a touch to no touch, generate a touch up event
     if ((context.lastX || context.lastY) && (!touch.xAxis.value && !touch.yAxis.value)) {
-        LiSendControllerTouchEvent(controller.playerIndex, LI_TOUCH_EVENT_UP, index, normalizedX, normalizedY, 1.0f);
+        LiSendControllerTouchEvent([self hostIndexForController:controller], LI_TOUCH_EVENT_UP, index, normalizedX, normalizedY, 1.0f);
     }
     else if (touch.xAxis.value || touch.yAxis.value) {
         // If we went from no touch to a touch, generate a touch down event
         if (!context.lastX && !context.lastY) {
-            LiSendControllerTouchEvent(controller.playerIndex, LI_TOUCH_EVENT_DOWN, index, normalizedX, normalizedY, 1.0f);
+            LiSendControllerTouchEvent([self hostIndexForController:controller], LI_TOUCH_EVENT_DOWN, index, normalizedX, normalizedY, 1.0f);
         }
         else if (context.lastX != touch.xAxis.value || context.lastY != touch.yAxis.value) {
             // Otherwise it's just a move
-            LiSendControllerTouchEvent(controller.playerIndex, LI_TOUCH_EVENT_MOVE, index, normalizedX, normalizedY, 1.0f);
+            LiSendControllerTouchEvent([self hostIndexForController:controller], LI_TOUCH_EVENT_MOVE, index, normalizedX, normalizedY, 1.0f);
         }
     }
     
@@ -1052,9 +1143,12 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
             limeController.buttonRemap = [ControllerButtonRemap mappingForControllerKey:
                                           [ControllerButtonRemap keyForGamepad:controller]];
 
-            // If this is player 0, it shares state with the OSC
-            limeController.mergedWithController = _oscController;
-            _oscController.mergedWithController = limeController;
+            // Only player 1 shares state with the OSC. Linking every pad would
+            // overwrite the OSC's link and mix player 2's input into player 1.
+            if (i == 0) {
+                limeController.mergedWithController = _oscController;
+                _oscController.mergedWithController = limeController;
+            }
             
             if (@available(iOS 13.0, tvOS 13.0, *)) {
                 if (controller.extendedGamepad != nil &&
@@ -1194,8 +1288,9 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
             // Register callbacks on the new controller
             [self registerControllerCallbacks:controller];
             
-            // Report the controller arrival to the host if we're connected
-            [self reportControllerArrival:limeController];
+            // Report the controller arrival to the host if we're connected.
+            // If the stream isn't up yet, connectionEstablished reports it.
+            [self reportControllerArrivalLocked:limeController];
             
             // Re-evaluate the on-screen control mode
             [self updateAutoOnScreenControlMode];
@@ -1215,10 +1310,18 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
         }
         
         [self unregisterControllerCallbacks:controller];
+        
+        // Ignore pads we never gave a slot to (more than 4 connected); their
+        // playerIndex is unset (-1) or belongs to another controller.
+        Controller* limeController = [self->_controllers objectForKey:[NSNumber numberWithInteger:controller.playerIndex]];
+        if (limeController == nil || limeController.gamepad != controller) {
+            Log(LOG_I, @"Ignoring disconnect of unassigned controller");
+            return;
+        }
+        
         self->_controllerNumbers &= ~(1 << controller.playerIndex);
         Log(LOG_I, @"Unassigning controller index: %ld", (long)controller.playerIndex);
         
-        Controller* limeController = [self->_controllers objectForKey:[NSNumber numberWithInteger:controller.playerIndex]];
         if (limeController) {
             // Stop haptics on this controller
             [self cleanupControllerHaptics:limeController];
@@ -1293,12 +1396,50 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
     return self;
 }
 
+// Report arrival under the same locks updateFinished uses, so an input event
+// racing with connectionEstablished can't report the same pad twice.
+-(BOOL) reportControllerArrivalLocked:(Controller*)controller
+{
+    BOOL reported;
+    [_controllerStreamLock lock];
+    @synchronized(controller) {
+        reported = [self reportControllerArrival:controller];
+    }
+    [_controllerStreamLock unlock];
+    return reported;
+}
+
+-(void) reportPendingArrivals:(int)attempt
+{
+    BOOL pending = NO;
+    for (Controller* controller in [_controllers allValues]) {
+        if (![self reportControllerArrivalLocked:controller]) {
+            pending = YES;
+        }
+    }
+    
+    if (!pending) {
+        return;
+    }
+    if (attempt >= ARRIVAL_MAX_RETRIES) {
+        // Input events still retry arrival, so a late pad isn't lost
+        Log(LOG_W, @"Controller arrival still pending after %d attempts", attempt);
+        return;
+    }
+    
+    __weak ControllerSupport* weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, ARRIVAL_RETRY_INTERVAL_MS * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+        [weakSelf reportPendingArrivals:attempt + 1];
+    });
+}
+
 -(void) connectionEstablished
 {
-    for (Controller* controller in [_controllers allValues]) {
-        // Report the controller arrival to the host if we haven't done so yet
-        [self reportControllerArrival:controller];
-    }
+    // Tell the host about every connected pad right away instead of waiting for
+    // the first input, so its virtual pads (with the right type and battery
+    // state) exist as soon as the stream starts.
+    Log(LOG_I, @"Connection established, reporting %lu controller(s)", (unsigned long)_controllers.count);
+    [self reportPendingArrivals:0];
 }
 
 -(void) cleanup
