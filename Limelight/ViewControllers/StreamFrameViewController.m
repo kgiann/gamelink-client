@@ -12,6 +12,7 @@
 #import "StreamManager.h"
 #import "ControllerSupport.h"
 #import "DataManager.h"
+#import "StreamMenuOverlay.h"
 
 #include <sys/socket.h>
 #include <netinet/in.h>
@@ -32,8 +33,13 @@
 @end
 #endif
 
+@interface StreamFrameViewController () <StreamMenuOverlayDelegate>
+@end
+
 @implementation StreamFrameViewController {
     ControllerSupport *_controllerSupport;
+    id<StreamMenuOverlay> _menuOverlay; // GameLink in-stream menu; nil in the Moonlight targets
+    BOOL _hostGoingToSleep;
     StreamManager *_streamMan;
     TemporarySettings *_settings;
     NSTimer *_inactivityTimer;
@@ -66,14 +72,41 @@
 }
 
 #if TARGET_OS_TV
-- (void)controllerPauseButtonPressed:(id)sender { }
+- (void)controllerPauseButtonPressed:(id)sender {
+    // Menu on the Siri Remote (or B with the focus engine on): back out of the menu.
+    if (_menuOverlay.isOpen) {
+        [_menuOverlay cancel];
+    }
+}
 - (void)controllerPauseButtonDoublePressed:(id)sender {
+    if (_menuOverlay.isOpen) {
+        [_menuOverlay cancel];
+        return;
+    }
     Log(LOG_I, @"Menu double-pressed -- backing out of stream");
     [self returnToMainFrame];
 }
 - (void)controllerPlayPauseButtonPressed:(id)sender {
+    if (_menuOverlay != nil) {
+        // GameLink: Play/Pause opens the menu (which has Disconnect) and closes it.
+        if (_menuOverlay.isOpen) {
+            [_menuOverlay close];
+        }
+        else {
+            [_menuOverlay open];
+        }
+        return;
+    }
     Log(LOG_I, @"Play/Pause button pressed -- backing out of stream");
     [self returnToMainFrame];
+}
+
+- (NSArray<id<UIFocusEnvironment>> *)preferredFocusEnvironments {
+    UIView* menuFocus = [_menuOverlay preferredFocusView];
+    if (menuFocus != nil) {
+        return @[menuFocus];
+    }
+    return [super preferredFocusEnvironments];
 }
 #endif
 
@@ -120,6 +153,13 @@
     _controllerSupport = [[ControllerSupport alloc] initWithConfig:self.streamConfig delegate:self];
     _inactivityTimer = nil;
     
+    // GameLink's in-stream menu, opened by holding Select (GameLink targets only)
+    Class menuClass = NSClassFromString(@"GLStreamMenuOverlay");
+    if ([menuClass conformsToProtocol:@protocol(StreamMenuOverlay)]) {
+        _menuOverlay = [[menuClass alloc] initWithViewController:self config:self.streamConfig delegate:self];
+        _controllerSupport.selectHoldTime = [menuClass holdTime];
+    }
+    
     _streamView = [[StreamView alloc] initWithFrame:self.view.frame];
     [_streamView setupStreamView:_controllerSupport interactionDelegate:self config:self.streamConfig];
     
@@ -154,9 +194,19 @@
     [_tipLabel setUserInteractionEnabled:NO];
     
 #if TARGET_OS_TV
-    [_tipLabel setText:@"Tip: Tap the Play/Pause button on the Apple TV Remote to disconnect from your PC"];
+    if (_menuOverlay != nil) {
+        [_tipLabel setText:@"Tip: Hold Select on the controller, or press Play/Pause on the remote, for the menu"];
+    }
+    else {
+        [_tipLabel setText:@"Tip: Tap the Play/Pause button on the Apple TV Remote to disconnect from your PC"];
+    }
 #else
-    [_tipLabel setText:@"Tip: Swipe from the left edge to disconnect from your PC"];
+    if (_menuOverlay != nil) {
+        [_tipLabel setText:@"Tip: Hold Select or swipe from the left edge for the menu"];
+    }
+    else {
+        [_tipLabel setText:@"Tip: Swipe from the left edge to disconnect from your PC"];
+    }
 #endif
     
     [_tipLabel sizeToFit];
@@ -231,6 +281,7 @@
 - (void)willMoveToParentViewController:(UIViewController *)parent {
     // Only cleanup when we're being destroyed
     if (parent == nil) {
+        [_menuOverlay close];
         [_controllerSupport cleanup];
         [UIApplication sharedApplication].idleTimerDisabled = NO;
         [_streamMan stopStream];
@@ -375,6 +426,16 @@
 }
 
 - (void)edgeSwiped {
+    if (_menuOverlay != nil) {
+        // GameLink: the edge swipe opens the menu, which has Disconnect.
+#if !TARGET_OS_TV
+        if (_exitSwipeRecognizer.state == UIGestureRecognizerStateBegan) {
+            [_menuOverlay open];
+        }
+#endif
+        return;
+    }
+    
     Log(LOG_I, @"User swiped to end stream");
     
     [self returnToMainFrame];
@@ -391,6 +452,8 @@
         [self->_streamView showOnScreenControls];
         
         [self->_controllerSupport connectionEstablished];
+        
+        [self->_menuOverlay streamStarted];
         
         if (self->_settings.statsOverlay) {
             self->_statsUpdateTimer = [NSTimer scheduledTimerWithTimeInterval:1.0f
@@ -411,6 +474,12 @@
     dispatch_async(dispatch_get_main_queue(), ^{
         // Allow the display to go to sleep now
         [UIApplication sharedApplication].idleTimerDisabled = NO;
+        
+        // The user put the host to sleep from the menu: the drop is expected.
+        if (self->_hostGoingToSleep) {
+            [self returnToMainFrame];
+            return;
+        }
         
         NSString* title;
         NSString* message;
@@ -666,6 +735,55 @@
     Log(LOG_I, @"Gamepad combo requested stream exit");
     
     [self returnToMainFrame];
+}
+
+#pragma mark - In-stream menu (GameLink)
+
+- (void) selectHoldStarted:(NSTimeInterval)holdTime {
+    [_menuOverlay showHoldProgress:holdTime];
+}
+
+- (void) selectHoldCancelled {
+    [_menuOverlay hideHoldProgress];
+}
+
+- (void) selectHoldCompleted {
+    Log(LOG_I, @"Select held -- opening the stream menu");
+    [_menuOverlay open];
+}
+
+- (void) capturedButtonsPressed:(int)buttons {
+    [_menuOverlay controllerButtonsPressed:buttons];
+}
+
+- (void) streamMenuDidOpen {
+    _controllerSupport.inputCaptured = YES;
+#if TARGET_OS_TV
+    // Let the focus engine drive the menu from the Siri Remote and controllers
+    self.controllerUserInteractionEnabled = YES;
+    [self setNeedsFocusUpdate];
+    [self updateFocusIfNeeded];
+#endif
+}
+
+- (void) streamMenuDidClose {
+    _controllerSupport.inputCaptured = NO;
+#if TARGET_OS_TV
+    self.controllerUserInteractionEnabled = NO;
+#else
+    // Keyboard input goes back to the host
+    [_streamView becomeFirstResponder];
+#endif
+}
+
+- (void) streamMenuRequestsDisconnect {
+    Log(LOG_I, @"Stream menu requested disconnect");
+    [self returnToMainFrame];
+}
+
+- (void) streamMenuHostWillSleep {
+    Log(LOG_I, @"Stream menu put the host to sleep");
+    _hostGoingToSleep = YES;
 }
 
 - (void)userInteractionBegan {

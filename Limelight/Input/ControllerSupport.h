@@ -17,6 +17,18 @@
 - (void) mousePresenceChanged;
 - (void) streamExitRequested;
 
+@optional
+// GameLink in-stream menu. All are called on the main thread.
+// Select went down on its own and the menu opens after holdTime if it stays down.
+- (void) selectHoldStarted:(NSTimeInterval)holdTime;
+// The hold ended early (released, chord, or capture began).
+- (void) selectHoldCancelled;
+// Select was held for the hold time: open the menu.
+- (void) selectHoldCompleted;
+// While input is captured: buttons that went down (Limelight flags after the
+// controller's remap; the left stick also reports UP/DOWN/LEFT/RIGHT_FLAG).
+- (void) capturedButtonsPressed:(int)buttons;
+
 @end
 
 @interface ControllerSupport : NSObject
@@ -49,5 +61,14 @@
 +(int) getConnectedGamepadMask:(StreamConfiguration*)streamConfig;
 
 -(NSUInteger) getConnectedGamepadCount;
+
+// Seconds Select must be held on its own to open the menu (selectHoldCompleted).
+// 0 (the default) turns the hold off and Select passes straight through.
+@property (nonatomic) NSTimeInterval selectHoldTime;
+
+// While YES, controller input goes to capturedButtonsPressed: instead of the
+// host, and the host sees every controller released. Buttons still held when it
+// goes back to NO stay hidden from the host until they are released.
+@property (nonatomic) BOOL inputCaptured;
 
 @end

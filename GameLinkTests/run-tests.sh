@@ -1,0 +1,37 @@
+#!/bin/sh
+# Builds and runs the GameLink unit tests on the Mac: the parts that need no
+# UIKit or device (hold-Select timing, host actions parsing). The Xcode project
+# has no test target, so this compiles an XCTest bundle with clang directly.
+#
+#   GameLinkTests/run-tests.sh
+set -eu
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+OUT="${TMPDIR:-/tmp}/GameLinkTests"
+DEV="$(xcode-select -p)"
+FRAMEWORKS="$DEV/Platforms/MacOSX.platform/Developer/Library/Frameworks"
+SDK="$(xcrun --sdk macosx --show-sdk-path)"
+
+rm -rf "$OUT"
+mkdir -p "$OUT/GameLinkTests.xctest/Contents/MacOS"
+cat > "$OUT/GameLinkTests.xctest/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>GameLinkTests</string>
+<key>CFBundleIdentifier</key><string>com.gamelink.tests</string>
+<key>CFBundlePackageType</key><string>BNDL</string>
+</dict></plist>
+PLIST
+
+xcrun clang -fobjc-arc -bundle -isysroot "$SDK" \
+    -F "$FRAMEWORKS" -framework XCTest -framework Foundation -lxml2 \
+    -Wl,-rpath,"$FRAMEWORKS" \
+    -I "$ROOT/Limelight/Input" -I "$ROOT/GameLink" \
+    "$ROOT/Limelight/Input/SelectHoldTracker.m" \
+    "$ROOT/GameLink/GLHostActions.m" \
+    "$ROOT/GameLinkTests/SelectHoldTrackerTests.m" \
+    "$ROOT/GameLinkTests/GLHostActionsTests.m" \
+    -o "$OUT/GameLinkTests.xctest/Contents/MacOS/GameLinkTests"
+
+xcrun xctest "$OUT/GameLinkTests.xctest"

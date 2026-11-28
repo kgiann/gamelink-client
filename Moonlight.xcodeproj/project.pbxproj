@@ -274,6 +274,16 @@
 		FBD349621A0089F6002D2A60 /* DataManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FBD349611A0089F6002D2A60 /* DataManager.m */; };
 		FBDE86E019F7A837001C18A8 /* UIComputerView.m in Sources */ = {isa = PBXBuildFile; fileRef = FBDE86DF19F7A837001C18A8 /* UIComputerView.m */; };
 		FBDE86E619F82297001C18A8 /* UIAppView.m in Sources */ = {isa = PBXBuildFile; fileRef = FBDE86E519F82297001C18A8 /* UIAppView.m */; };
+		1FE73699709FE2D90730C2D5 /* SelectHoldTracker.m in Sources */ = {isa = PBXBuildFile; fileRef = 6BC7339C68EF5E4FE88CF9E4 /* SelectHoldTracker.m */; };
+		0076F9237ABE1EDA17C933B7 /* SelectHoldTracker.m in Sources */ = {isa = PBXBuildFile; fileRef = 6BC7339C68EF5E4FE88CF9E4 /* SelectHoldTracker.m */; };
+		39E27AE22774BB7488BD6FF4 /* SelectHoldTracker.m in Sources */ = {isa = PBXBuildFile; fileRef = 6BC7339C68EF5E4FE88CF9E4 /* SelectHoldTracker.m */; };
+		305930BC78E270BF4140569E /* SelectHoldTracker.m in Sources */ = {isa = PBXBuildFile; fileRef = 6BC7339C68EF5E4FE88CF9E4 /* SelectHoldTracker.m */; };
+		1004F9EB503FABE768529056 /* GLHostActions.m in Sources */ = {isa = PBXBuildFile; fileRef = E915E70C384FFDDC8E1FA8FB /* GLHostActions.m */; };
+		A07AB9BF13A3CF179F4FAFB5 /* GLHostActions.m in Sources */ = {isa = PBXBuildFile; fileRef = E915E70C384FFDDC8E1FA8FB /* GLHostActions.m */; };
+		BCE88D1F20A9BC53D8B9ED47 /* GLHostActionsClient.m in Sources */ = {isa = PBXBuildFile; fileRef = 5C4940F370E06CCFD1EA6518 /* GLHostActionsClient.m */; };
+		BA51A77E71324B3787565288 /* GLHostActionsClient.m in Sources */ = {isa = PBXBuildFile; fileRef = 5C4940F370E06CCFD1EA6518 /* GLHostActionsClient.m */; };
+		02A25BC48A015C24ED26CFF1 /* GLStreamMenuOverlay.m in Sources */ = {isa = PBXBuildFile; fileRef = 652280A7C10287DEFD5B7320 /* GLStreamMenuOverlay.m */; };
+		97C149D01DA51CF4ABB5C0F8 /* GLStreamMenuOverlay.m in Sources */ = {isa = PBXBuildFile; fileRef = 652280A7C10287DEFD5B7320 /* GLStreamMenuOverlay.m */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -502,6 +512,15 @@
 		FBDE86E419F82297001C18A8 /* UIAppView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = UIAppView.h; sourceTree = "<group>"; };
 		FBDE86E519F82297001C18A8 /* UIAppView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = UIAppView.m; sourceTree = "<group>"; };
 		FD47A5281E0DBC1458805ACB /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		80A35D376DE580F2DD9AE0C6 /* SelectHoldTracker.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = SelectHoldTracker.h; sourceTree = "<group>"; };
+		6BC7339C68EF5E4FE88CF9E4 /* SelectHoldTracker.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = SelectHoldTracker.m; sourceTree = "<group>"; };
+		83B5202C39605FFD4F40AA6F /* StreamMenuOverlay.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = StreamMenuOverlay.h; sourceTree = "<group>"; };
+		FBC7BE5D5979F26C670AC582 /* GLHostActions.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLHostActions.h; sourceTree = "<group>"; };
+		E915E70C384FFDDC8E1FA8FB /* GLHostActions.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLHostActions.m; sourceTree = "<group>"; };
+		465C9CAD54D97BDDE4538791 /* GLHostActionsClient.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLHostActionsClient.h; sourceTree = "<group>"; };
+		5C4940F370E06CCFD1EA6518 /* GLHostActionsClient.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLHostActionsClient.m; sourceTree = "<group>"; };
+		B22A8C51267939F42B6878B2 /* GLStreamMenuOverlay.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLStreamMenuOverlay.h; sourceTree = "<group>"; };
+		652280A7C10287DEFD5B7320 /* GLStreamMenuOverlay.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLStreamMenuOverlay.m; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -617,6 +636,12 @@
 				662DEE04CE2CB501798E6EF3 /* GLControllerRemapViewController.m */,
 				90C56C2DDA32FE7B9C7B0395 /* GLControllerNavigator.m */,
 				AA60C635E202E1FE4203C187 /* GLControllerNavigator.h */,
+				652280A7C10287DEFD5B7320 /* GLStreamMenuOverlay.m */,
+				B22A8C51267939F42B6878B2 /* GLStreamMenuOverlay.h */,
+				5C4940F370E06CCFD1EA6518 /* GLHostActionsClient.m */,
+				465C9CAD54D97BDDE4538791 /* GLHostActionsClient.h */,
+				E915E70C384FFDDC8E1FA8FB /* GLHostActions.m */,
+				FBC7BE5D5979F26C670AC582 /* GLHostActions.h */,
 				CC6FB139C9AC2AEBFC68AD8E /* GameLinkTV.storyboard */,
 				DDD58384F2903271A79C24E1 /* GameLinkTV-Info.plist */,
 				97F9E5BCF997EA08AD00387F /* GameLinkTVLaunch.storyboard */,
@@ -803,6 +828,8 @@
 				988FCD3F293B091B003050E2 /* KeyboardInputField.h */,
 				988FCD40293B091B003050E2 /* KeyboardInputField.m */,
 				2D1E84742327F1E74E5B681D /* ControllerButtonRemap.h */,
+				6BC7339C68EF5E4FE88CF9E4 /* SelectHoldTracker.m */,
+				80A35D376DE580F2DD9AE0C6 /* SelectHoldTracker.h */,
 				96B12B02C45B5C1BE9800319 /* ControllerButtonRemap.m */,
 			);
 			path = Input;
@@ -859,6 +886,7 @@
 				FB89462419F646E200339C8A /* MainFrameViewController.h */,
 				FB89462519F646E200339C8A /* MainFrameViewController.m */,
 				FB89462619F646E200339C8A /* StreamFrameViewController.h */,
+				83B5202C39605FFD4F40AA6F /* StreamMenuOverlay.h */,
 				FB89462719F646E200339C8A /* StreamFrameViewController.m */,
 				FBD3494E19FF2174002D2A60 /* SettingsViewController.h */,
 				FBD3494F19FF2174002D2A60 /* SettingsViewController.m */,
@@ -1186,6 +1214,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				97C149D01DA51CF4ABB5C0F8 /* GLStreamMenuOverlay.m in Sources */,
+				BA51A77E71324B3787565288 /* GLHostActionsClient.m in Sources */,
+				A07AB9BF13A3CF179F4FAFB5 /* GLHostActions.m in Sources */,
+				0076F9237ABE1EDA17C933B7 /* SelectHoldTracker.m in Sources */,
 				208670A0D556E65CDF0A78A8 /* Limelight.xcdatamodeld in Sources */,
 				50B58FB31DE47E6531A91FFF /* RelativeTouchHandler.m in Sources */,
 				BE1E54A69868C14269C1181D /* KeyboardSupport.m in Sources */,
@@ -1243,6 +1275,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				02A25BC48A015C24ED26CFF1 /* GLStreamMenuOverlay.m in Sources */,
+				BCE88D1F20A9BC53D8B9ED47 /* GLHostActionsClient.m in Sources */,
+				1004F9EB503FABE768529056 /* GLHostActions.m in Sources */,
+				1FE73699709FE2D90730C2D5 /* SelectHoldTracker.m in Sources */,
 				9E87677FA2EFECF171697547 /* HapticContext.m in Sources */,
 				71FA8E79A27305342A137EF2 /* Controller.m in Sources */,
 				C59B7359A32AD815C06E4057 /* StreamFrameViewController.m in Sources */,
@@ -1297,6 +1333,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				39E27AE22774BB7488BD6FF4 /* SelectHoldTracker.m in Sources */,
 				9827E7A42514366900F25707 /* HapticContext.m in Sources */,
 				9897B6A62212732C00966419 /* Controller.m in Sources */,
 				9865DC3E21332D660005B9B9 /* MainFrameViewController.m in Sources */,
@@ -1351,6 +1388,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				305930BC78E270BF4140569E /* SelectHoldTracker.m in Sources */,
 				FB290D0719B2C406004C83CF /* Limelight.xcdatamodeld in Sources */,
 				9819CC22254F180F008A7C8E /* AbsoluteTouchHandler.m in Sources */,
 				9819CC14254F107A008A7C8E /* RelativeTouchHandler.m in Sources */,

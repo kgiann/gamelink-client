@@ -5,6 +5,7 @@
 
 #import "GLConnectionSettingsViewController.h"
 #import "GLControllerListViewController.h"
+#import "GLStreamMenuOverlay.h"
 #import "DataManager.h"
 #import "TemporarySettings.h"
 
@@ -40,6 +41,9 @@ static const int bitrateTable[] = {
     50000, 60000, 70000, 80000, 100000,
 };
 
+// Choices for how long Select is held to open the in-stream menu (0 = off).
+static const NSTimeInterval menuHoldTimes[] = { 0, 0.5, 1.0, 1.5, 2.0 };
+
 #if TARGET_OS_TV
 // tvOS has no UISlider, so offer a set of preset bitrates instead.
 static const int bitratePresets[] = {
@@ -73,6 +77,7 @@ static const int bitratePresets[] = {
     UISegmentedControl* _swapABXYToggle;
     UISegmentedControl* _audioOnPCToggle;
     UISegmentedControl* _statsToggle;
+    UISegmentedControl* _menuHoldSelector;
 #if !TARGET_OS_TV
     UISegmentedControl* _oscSelector;
     UISegmentedControl* _absoluteTouchToggle;
@@ -221,6 +226,7 @@ static const int bitratePresets[] = {
     _optimizeToggle = [self appendToggleRow:@"OPTIMIZE GAME SETTINGS"];
     _multiControllerToggle = [self appendToggleRow:@"MULTIPLE CONTROLLERS"];
     _swapABXYToggle = [self appendToggleRow:@"SWAP A/B AND X/Y BUTTONS"];
+    _menuHoldSelector = [self appendRow:@"HOLD SELECT FOR THE STREAM MENU" items:@[@"Off", @"0.5 s", @"1 s", @"1.5 s", @"2 s"]];
     _audioOnPCToggle = [self appendToggleRow:@"PLAY AUDIO ON HOST PC"];
     _statsToggle = [self appendToggleRow:@"STATS OVERLAY"];
 
@@ -342,6 +348,7 @@ static const int bitratePresets[] = {
     _swapABXYToggle.selectedSegmentIndex        = [self boolPref:kGLSwapABXY fallback:settings.swapABXYButtons] ? 1 : 0;
     _audioOnPCToggle.selectedSegmentIndex       = [self boolPref:kGLPlayAudioOnPC fallback:settings.playAudioOnPC] ? 1 : 0;
     _statsToggle.selectedSegmentIndex           = [self boolPref:kGLStatsOverlay fallback:settings.statsOverlay] ? 1 : 0;
+    _menuHoldSelector.selectedSegmentIndex      = [self menuHoldIndexForTime:[GLStreamMenuOverlay holdTime]];
 
 #if !TARGET_OS_TV
     NSInteger osc = [d objectForKey:kGLOnscreenControls] ? [d integerForKey:kGLOnscreenControls] : [settings.onscreenControls integerValue];
@@ -350,6 +357,16 @@ static const int bitratePresets[] = {
     _absoluteTouchToggle.selectedSegmentIndex = [self boolPref:kGLAbsoluteTouch fallback:settings.absoluteTouchMode] ? 0 : 1; // On = trackpad(relative)
     _btMouseToggle.selectedSegmentIndex = [self boolPref:kGLBtMouse fallback:settings.btMouseSupport] ? 1 : 0;
 #endif
+}
+
+- (NSInteger)menuHoldIndexForTime:(NSTimeInterval)holdTime {
+    NSInteger best = 0;
+    for (NSInteger i = 0; i < (NSInteger)(sizeof(menuHoldTimes) / sizeof(*menuHoldTimes)); i++) {
+        if (fabs(menuHoldTimes[i] - holdTime) < fabs(menuHoldTimes[best] - holdTime)) {
+            best = i;
+        }
+    }
+    return best;
 }
 
 - (BOOL)boolPref:(NSString*)key fallback:(BOOL)fallback {
@@ -407,6 +424,9 @@ static const int bitratePresets[] = {
     [defaults setBool:btMouse forKey:kGLBtMouse];
     [defaults setBool:absoluteTouch forKey:kGLAbsoluteTouch];
     [defaults setBool:stats forKey:kGLStatsOverlay];
+    if (_menuHoldSelector.selectedSegmentIndex >= 0) {
+        [defaults setDouble:menuHoldTimes[_menuHoldSelector.selectedSegmentIndex] forKey:kGLMenuHoldTime];
+    }
     [defaults synchronize];
 
     DataManager* dataMan = [[DataManager alloc] init];

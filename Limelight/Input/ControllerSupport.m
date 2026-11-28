@@ -9,6 +9,7 @@
 #import "ControllerSupport.h"
 #import "Controller.h"
 #import "ControllerButtonRemap.h"
+#import "SelectHoldTracker.h"
 
 #import "OnScreenControls.h"
 
@@ -19,6 +20,14 @@
 @import AudioToolbox;
 
 static const double MOUSE_SPEED_DIVISOR = 1.25;
+
+// Select tap sent to the host after a short press that was held back. Long
+// enough for a game polling once a frame to see it.
+#define SELECT_TAP_MS 100
+
+// Left stick as a d-pad while the menu has the controllers.
+#define MENU_STICK_PRESS   (0x7FFE * 6 / 10)
+#define MENU_STICK_RELEASE (0x7FFE * 35 / 100)
 
 // How long to keep retrying controller arrival after the connection is up
 #define ARRIVAL_RETRY_INTERVAL_MS 500
@@ -348,20 +357,270 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
     return (_multiController ? _controllerNumbers : 1) | (_oscEnabled ? 1 : 0);
 }
 
+#pragma mark - Hold Select for the menu, and menu input capture
+
+-(void) setSelectHoldTime:(NSTimeInterval)selectHoldTime
+{
+    _selectHoldTime = selectHoldTime;
+    for (Controller* controller in _controllers.allValues) {
+        controller.selectHold.holdTime = selectHoldTime;
+    }
+}
+
+-(SelectHoldTracker*) selectHoldFor:(Controller*)controller
+{
+    if (controller.selectHold == nil) {
+        controller.selectHold = [[SelectHoldTracker alloc] initWithHoldTime:_selectHoldTime];
+    }
+    return controller.selectHold;
+}
+
+// Buttons other than Select that count as a chord with it.
+-(BOOL) otherButtonsDown:(Controller*)controller
+{
+    int selectFlag = [self mapFlag:BACK_FLAG forController:controller];
+    int flags = controller.lastButtonFlags;
+    unsigned char lt = controller.lastLeftTrigger, rt = controller.lastRightTrigger;
+    if (controller.mergedWithController) {
+        flags |= controller.mergedWithController.lastButtonFlags;
+        lt = MAX(lt, controller.mergedWithController.lastLeftTrigger);
+        rt = MAX(rt, controller.mergedWithController.lastRightTrigger);
+    }
+    return (flags & ~selectFlag) != 0 || lt > 0x7F || rt > 0x7F;
+}
+
+// Called on the main thread (GameController handlers) for every Select change.
+// The caller sends the state with updateFinished afterwards.
+-(void) handleSelectButton:(Controller*)controller pressed:(BOOL)pressed
+{
+    if (controller == nil || controller.selectDown == pressed) {
+        return;
+    }
+    controller.selectDown = pressed;
+    SelectHoldTracker* tracker = [self selectHoldFor:controller];
+
+    if (_inputCaptured) {
+        // The menu has the controller: Select is just a button for it.
+        if (!pressed) {
+            [tracker selectReleasedAt:CACurrentMediaTime()];
+        }
+        UPDATE_REMAP_BUTTON_FLAG(controller, BACK_FLAG, pressed);
+        return;
+    }
+
+    NSTimeInterval now = CACurrentMediaTime();
+    SelectHoldAction action;
+    if (pressed) {
+        action = [tracker selectPressedAt:now];
+        // Only a press on its own can become a hold; with other buttons already
+        // down it is part of a chord and goes to the host at once.
+        if (tracker.state == SelectHoldStatePending && [self otherButtonsDown:controller]) {
+            action = [tracker otherButtonPressed];
+        }
+    }
+    else {
+        action = [tracker selectReleasedAt:now];
+    }
+    [self applySelectAction:action controller:controller];
+
+    if (tracker.state == SelectHoldStatePending) {
+        [self scheduleSelectHoldCheck:controller];
+        NSTimeInterval holdTime = tracker.holdTime;
+        [self notifyDelegate:^(id<ControllerSupportDelegate> d) {
+            if ([d respondsToSelector:@selector(selectHoldStarted:)]) {
+                [d selectHoldStarted:holdTime];
+            }
+        }];
+    }
+}
+
+-(void) applySelectAction:(SelectHoldAction)action controller:(Controller*)controller
+{
+    int selectFlag = [self mapFlag:BACK_FLAG forController:controller];
+    switch (action) {
+        case SelectHoldActionNone:
+            break;
+
+        case SelectHoldActionSendPress:
+            [self setButtonFlag:controller flags:selectFlag];
+            [self notifySelectHoldCancelled];
+            break;
+
+        case SelectHoldActionSendRelease:
+            [self clearButtonFlag:controller flags:selectFlag];
+            break;
+
+        case SelectHoldActionSendTap: {
+            // Press now (the caller's updateFinished sends it), release shortly after.
+            [self setButtonFlag:controller flags:selectFlag];
+            [self notifySelectHoldCancelled];
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, SELECT_TAP_MS * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+                SelectHoldState state = controller.selectHold.state;
+                // A newer press that already reached the host keeps the flag.
+                if (state == SelectHoldStateIdle || state == SelectHoldStatePending) {
+                    [self clearButtonFlag:controller flags:selectFlag];
+                    [self updateFinished:controller];
+                }
+            });
+            break;
+        }
+
+        case SelectHoldActionOpenMenu:
+            [self notifyDelegate:^(id<ControllerSupportDelegate> d) {
+                if ([d respondsToSelector:@selector(selectHoldCompleted)]) {
+                    [d selectHoldCompleted];
+                }
+            }];
+            break;
+    }
+}
+
+-(void) scheduleSelectHoldCheck:(Controller*)controller
+{
+    SelectHoldTracker* tracker = controller.selectHold;
+    NSTimeInterval delay = MAX(0, tracker.deadline - CACurrentMediaTime());
+    NSTimeInterval pressTime = tracker.pressTime;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        // Ignore checks left over from an earlier press.
+        if (tracker.state != SelectHoldStatePending || tracker.pressTime != pressTime) {
+            return;
+        }
+        SelectHoldAction action = [tracker checkAt:CACurrentMediaTime() + 0.002];
+        if (action == SelectHoldActionNone) {
+            [self scheduleSelectHoldCheck:controller];
+        }
+        else {
+            [self applySelectAction:action controller:controller];
+        }
+    });
+}
+
+-(void) notifySelectHoldCancelled
+{
+    [self notifyDelegate:^(id<ControllerSupportDelegate> d) {
+        if ([d respondsToSelector:@selector(selectHoldCancelled)]) {
+            [d selectHoldCancelled];
+        }
+    }];
+}
+
+-(void) notifyDelegate:(void (^)(id<ControllerSupportDelegate> delegate))block
+{
+    dispatch_async(dispatch_get_main_queue(), ^{
+        id<ControllerSupportDelegate> delegate = self->_delegate;
+        if (delegate != nil) {
+            block(delegate);
+        }
+    });
+}
+
+// A chord: another button went down while Select was held back.
+-(void) checkSelectChord:(Controller*)controller
+{
+    SelectHoldTracker* tracker = controller.selectHold;
+    if (tracker.state == SelectHoldStatePending && [self otherButtonsDown:controller]) {
+        [self applySelectAction:[tracker otherButtonPressed] controller:controller];
+    }
+}
+
+// Buttons as the menu sees them: the controller's mapped flags plus the left
+// stick as a d-pad.
+-(int) menuFlagsFor:(Controller*)controller
+{
+    int flags = controller.lastButtonFlags;
+    short x = controller.lastLeftStickX, y = controller.lastLeftStickY;
+    if (controller.mergedWithController) {
+        flags |= controller.mergedWithController.lastButtonFlags;
+        x = MAX_MAGNITUDE(x, controller.mergedWithController.lastLeftStickX);
+        y = MAX_MAGNITUDE(y, controller.mergedWithController.lastLeftStickY);
+    }
+
+    int stick = controller.menuStickFlags;
+    if (y > MENU_STICK_PRESS) { stick = (stick & ~DOWN_FLAG) | UP_FLAG; }
+    else if (y < -MENU_STICK_PRESS) { stick = (stick & ~UP_FLAG) | DOWN_FLAG; }
+    else if (abs(y) < MENU_STICK_RELEASE) { stick &= ~(UP_FLAG | DOWN_FLAG); }
+    if (x > MENU_STICK_PRESS) { stick = (stick & ~LEFT_FLAG) | RIGHT_FLAG; }
+    else if (x < -MENU_STICK_PRESS) { stick = (stick & ~RIGHT_FLAG) | LEFT_FLAG; }
+    else if (abs(x) < MENU_STICK_RELEASE) { stick &= ~(LEFT_FLAG | RIGHT_FLAG); }
+    controller.menuStickFlags = stick;
+
+    return flags | stick;
+}
+
+-(void) setInputCaptured:(BOOL)inputCaptured
+{
+    [_controllerStreamLock lock];
+    if (_inputCaptured == inputCaptured) {
+        [_controllerStreamLock unlock];
+        return;
+    }
+    _inputCaptured = inputCaptured;
+
+    for (Controller* controller in _controllers.allValues) {
+        @synchronized(controller) {
+            if (inputCaptured) {
+                // A press in progress belongs to whatever opened the menu.
+                if (controller.selectDown) {
+                    [[self selectHoldFor:controller] consume];
+                }
+                controller.menuStickFlags = 0;
+                controller.menuButtonFlags = [self menuFlagsFor:controller];
+
+                // The host sees the controller let go of everything.
+                if (controller.reportedArrival) {
+                    LiSendMultiControllerEvent([self hostIndexForController:controller], [self getActiveGamepadMask],
+                                               0, 0, 0, 0, 0, 0, 0);
+                }
+            }
+            else {
+                // Select held while the menu closes: its release must not reach
+                // the host either.
+                if (controller.selectDown) {
+                    controller.lastButtonFlags &= ~[self mapFlag:BACK_FLAG forController:controller];
+                    [[self selectHoldFor:controller] consume];
+                }
+                // Whatever is still held (the A that chose Resume) stays hidden
+                // from the host until it is released.
+                int held = controller.lastButtonFlags;
+                if (controller.mergedWithController) {
+                    held |= controller.mergedWithController.lastButtonFlags;
+                }
+                controller.suppressedButtonFlags = held;
+            }
+        }
+    }
+    [_controllerStreamLock unlock];
+
+    if (inputCaptured) {
+        [self notifySelectHoldCancelled];
+    }
+}
+
 -(void) updateFinished:(Controller*)controller
 {
     BOOL exitRequested = NO;
+    int menuButtons = 0;
+    
+    if (!_inputCaptured && [NSThread isMainThread]) {
+        [self checkSelectChord:controller];
+    }
     
     [_controllerStreamLock lock];
     @synchronized(controller) {
+        if (_inputCaptured) {
+            // The menu has the controllers: report new presses to it, send nothing.
+            int flags = [self menuFlagsFor:controller];
+            menuButtons = flags & ~controller.menuButtonFlags;
+            controller.menuButtonFlags = flags;
+        }
         // Handle Start+Select+L1+R1 gamepad quit combo
-        if (controller.lastButtonFlags == (PLAY_FLAG | BACK_FLAG | LB_FLAG | RB_FLAG)) {
+        else if (controller.lastButtonFlags == (PLAY_FLAG | BACK_FLAG | LB_FLAG | RB_FLAG)) {
             controller.lastButtonFlags = 0;
             exitRequested = YES;
         }
         
         // Only send controller events if we successfully reported controller arrival
-        if ([self reportControllerArrival:controller]) {
+        if ([self reportControllerArrival:controller] && !_inputCaptured) {
             uint32_t buttonFlags = controller.lastButtonFlags;
             uint8_t leftTrigger = controller.lastLeftTrigger;
             uint8_t rightTrigger = controller.lastRightTrigger;
@@ -381,6 +640,15 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
                 rightStickY = MAX_MAGNITUDE(rightStickY, controller.mergedWithController.lastRightStickY);
             }
             
+            // Buttons held when the menu closed stay hidden until released
+            if (controller.suppressedButtonFlags) {
+                controller.suppressedButtonFlags &= buttonFlags;
+                if (controller.mergedWithController) {
+                    controller.mergedWithController.suppressedButtonFlags &= buttonFlags;
+                }
+                buttonFlags &= ~controller.suppressedButtonFlags;
+            }
+            
             // Player 1 is always present for OSC
             LiSendMultiControllerEvent([self hostIndexForController:controller], [self getActiveGamepadMask],
                                        buttonFlags, leftTrigger, rightTrigger,
@@ -394,6 +662,13 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
         dispatch_async(dispatch_get_main_queue(), ^{
             [self->_delegate streamExitRequested];
         });
+    }
+    else if (menuButtons != 0) {
+        [self notifyDelegate:^(id<ControllerSupportDelegate> d) {
+            if ([d respondsToSelector:@selector(capturedButtonsPressed:)]) {
+                [d capturedButtonsPressed:menuButtons];
+            }
+        }];
     }
 }
 
@@ -813,7 +1088,8 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
                 if (@available(iOS 13.0, tvOS 13.0, *)) {
                     // Options button is optional (only present on Xbox One S and PS4 gamepads)
                     if (gamepad.buttonOptions != nil) {
-                        UPDATE_REMAP_BUTTON_FLAG(limeController, BACK_FLAG, gamepad.buttonOptions.pressed);
+                        // Held back from the host while a menu hold may be starting.
+                        [self handleSelectButton:limeController pressed:gamepad.buttonOptions.pressed];
 
                         // For older MFi gamepads, the menu button will already be handled by
                         // the controllerPausedHandler.
@@ -948,6 +1224,10 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
 
 -(void) registerMouseCallbacks:(GCMouse*) mouse API_AVAILABLE(ios(14.0)) {
     mouse.mouseInput.mouseMovedHandler = ^(GCMouseInput * _Nonnull mouse, float deltaX, float deltaY) {
+        if (self->_inputCaptured) {
+            // The stream menu is open
+            return;
+        }
         self->accumulatedDeltaX += deltaX / MOUSE_SPEED_DIVISOR;
         self->accumulatedDeltaY += -deltaY / MOUSE_SPEED_DIVISOR;
         
@@ -963,24 +1243,34 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
     };
     
     mouse.mouseInput.leftButton.pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
-        LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_LEFT);
+        if (!(pressed && self->_inputCaptured)) {
+            LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_LEFT);
+        }
     };
     mouse.mouseInput.middleButton.pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
-        LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_MIDDLE);
+        if (!(pressed && self->_inputCaptured)) {
+            LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_MIDDLE);
+        }
     };
     mouse.mouseInput.rightButton.pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
-        LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_RIGHT);
+        if (!(pressed && self->_inputCaptured)) {
+            LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_RIGHT);
+        }
     };
     
     if (mouse.mouseInput.auxiliaryButtons != nil) {
         if (mouse.mouseInput.auxiliaryButtons.count >= 1) {
             mouse.mouseInput.auxiliaryButtons[0].pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
-                LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_X1);
+                if (!(pressed && self->_inputCaptured)) {
+                    LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_X1);
+                }
             };
         }
         if (mouse.mouseInput.auxiliaryButtons.count >= 2) {
             mouse.mouseInput.auxiliaryButtons[1].pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
-                LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_X2);
+                if (!(pressed && self->_inputCaptured)) {
+                    LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_X2);
+                }
             };
         }
     }

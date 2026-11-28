@@ -11,6 +11,8 @@
 @import GameController;
 @import CoreHaptics;
 
+@class SelectHoldTracker;
+
 @interface Controller : NSObject
 
 typedef struct {
@@ -52,5 +54,12 @@ typedef struct {
 
 // Source-flag -> target-flag remapping for this controller (nil == identity).
 @property (nonatomic, retain)           NSDictionary<NSNumber *, NSNumber *>* _Nullable buttonRemap;
+
+// GameLink in-stream menu: hold-Select detection and input capture.
+@property (nonatomic, retain)           SelectHoldTracker* _Nullable selectHold;
+@property (nonatomic)                   BOOL selectDown;            // physical Select state
+@property (nonatomic)                   int suppressedButtonFlags;  // held when the menu closed; kept from the host until released
+@property (nonatomic)                   int menuButtonFlags;        // last state the menu saw (buttons + stick directions)
+@property (nonatomic)                   int menuStickFlags;         // left stick as d-pad, with hysteresis
 
 @end
