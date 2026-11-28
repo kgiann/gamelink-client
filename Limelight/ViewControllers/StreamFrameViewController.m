@@ -39,6 +39,7 @@
 @implementation StreamFrameViewController {
     ControllerSupport *_controllerSupport;
     id<StreamMenuOverlay> _menuOverlay; // GameLink in-stream menu; nil in the Moonlight targets
+    RemoteNavInput* _remoteNav;         // GameLink tvOS: the Siri Remote as a gamepad
     BOOL _hostGoingToSleep;
     StreamManager *_streamMan;
     TemporarySettings *_settings;
@@ -47,6 +48,10 @@
     UITapGestureRecognizer *_menuTapGestureRecognizer;
     UITapGestureRecognizer *_menuDoubleTapGestureRecognizer;
     UITapGestureRecognizer *_playPauseTapGestureRecognizer;
+    UILongPressGestureRecognizer *_playPauseLongPressGestureRecognizer;
+    NSTimeInterval _playPauseHoldTime;  // remote: holding Play/Pause this long opens the menu
+    NSUInteger _playPausePress;         // counts presses, so a stale hold timer does nothing
+    BOOL _playPauseConsumed;            // this press already did its job
     UITextView *_overlayView;
     UILabel *_stageLabel;
     UILabel *_tipLabel;
@@ -77,6 +82,11 @@
     if (_menuOverlay.isOpen) {
         [_menuOverlay cancel];
     }
+    else {
+        // The remote as a gamepad: Menu/Back is B. (This recognizer must stay
+        // on: an unhandled Menu press makes tvOS leave the stream.)
+        [_remoteNav menuTapped];
+    }
 }
 - (void)controllerPauseButtonDoublePressed:(id)sender {
     if (_menuOverlay.isOpen) {
@@ -99,6 +109,50 @@
     }
     Log(LOG_I, @"Play/Pause button pressed -- backing out of stream");
     [self returnToMainFrame];
+}
+
+// The remote as a gamepad: like Select on a controller, a tap of Play/Pause
+// goes to the host (the Guide button, Steam's menu) and holding it shows the
+// hold ring and then opens the stream menu. With the menu open, a press closes it.
+- (void)controllerPlayPauseButtonLongPressed:(UILongPressGestureRecognizer*)recognizer {
+    switch (recognizer.state) {
+        case UIGestureRecognizerStateBegan: {
+            NSUInteger press = ++_playPausePress;
+            if (_menuOverlay.isOpen) {
+                _playPauseConsumed = YES;
+                [_menuOverlay close];
+                break;
+            }
+            _playPauseConsumed = NO;
+            [_menuOverlay showHoldProgress:_playPauseHoldTime];
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(_playPauseHoldTime * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                if (press != self->_playPausePress || self->_playPauseConsumed) {
+                    return;
+                }
+                self->_playPauseConsumed = YES;
+                Log(LOG_I, @"Play/Pause held -- opening the stream menu");
+                [self->_menuOverlay hideHoldProgress];
+                [self->_menuOverlay open];
+            });
+            break;
+        }
+        case UIGestureRecognizerStateEnded:
+            if (!_playPauseConsumed) {
+                _playPauseConsumed = YES;
+                [_menuOverlay hideHoldProgress];
+                [_remoteNav guideTapped];
+            }
+            break;
+        case UIGestureRecognizerStateCancelled:
+        case UIGestureRecognizerStateFailed:
+            if (!_playPauseConsumed) {
+                _playPauseConsumed = YES;
+                [_menuOverlay hideHoldProgress];
+            }
+            break;
+        default:
+            break;
+    }
 }
 
 - (NSArray<id<UIFocusEnvironment>> *)preferredFocusEnvironments {
@@ -161,6 +215,12 @@
     }
     
     _streamView = [[StreamView alloc] initWithFrame:self.view.frame];
+#if TARGET_OS_TV
+    if (_menuOverlay != nil && [menuClass remoteAsController]) {
+        _remoteNav = [[RemoteNavInput alloc] initWithControllerSupport:_controllerSupport];
+        _streamView.remoteNav = _remoteNav;
+    }
+#endif
     [_streamView setupStreamView:_controllerSupport interactionDelegate:self config:self.streamConfig];
     
 #if TARGET_OS_TV
@@ -178,8 +238,22 @@
     }
     
     [self.view addGestureRecognizer:_menuTapGestureRecognizer];
-    [self.view addGestureRecognizer:_menuDoubleTapGestureRecognizer];
-    [self.view addGestureRecognizer:_playPauseTapGestureRecognizer];
+    if (_remoteNav != nil) {
+        // Menu is B while the menu is closed (controllerPauseButtonPressed:),
+        // with no double-press disconnect. Play/Pause: tap = Guide, hold = the
+        // stream menu (controllerPlayPauseButtonLongPressed:), seeing the press
+        // as soon as it goes down.
+        NSTimeInterval holdTime = [menuClass holdTime];
+        _playPauseHoldTime = holdTime > 0 ? holdTime : 1.0;
+        _playPauseLongPressGestureRecognizer = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(controllerPlayPauseButtonLongPressed:)];
+        _playPauseLongPressGestureRecognizer.allowedPressTypes = @[@(UIPressTypePlayPause)];
+        _playPauseLongPressGestureRecognizer.minimumPressDuration = 0;
+        [self.view addGestureRecognizer:_playPauseLongPressGestureRecognizer];
+    }
+    else {
+        [self.view addGestureRecognizer:_playPauseTapGestureRecognizer];
+        [self.view addGestureRecognizer:_menuDoubleTapGestureRecognizer];
+    }
 
 #else
     _exitSwipeRecognizer = [[UIScreenEdgePanGestureRecognizer alloc] initWithTarget:self action:@selector(edgeSwiped)];
@@ -194,7 +268,10 @@
     [_tipLabel setUserInteractionEnabled:NO];
     
 #if TARGET_OS_TV
-    if (_menuOverlay != nil) {
+    if (_remoteNav != nil) {
+        [_tipLabel setText:@"Tip: Hold Play/Pause on the remote, or Select on a controller, for the menu"];
+    }
+    else if (_menuOverlay != nil) {
         [_tipLabel setText:@"Tip: Hold Select on the controller, or press Play/Pause on the remote, for the menu"];
     }
     else {
@@ -282,6 +359,7 @@
     // Only cleanup when we're being destroyed
     if (parent == nil) {
         [_menuOverlay close];
+        [_remoteNav cleanup];
         [_controllerSupport cleanup];
         [UIApplication sharedApplication].idleTimerDisabled = NO;
         [_streamMan stopStream];
@@ -759,6 +837,10 @@
 }
 
 - (void) streamMenuDidOpen {
+#if TARGET_OS_TV
+    // The remote lets go of its buttons first, while they can still be sent.
+    _remoteNav.enabled = NO;
+#endif
     _controllerSupport.inputCaptured = YES;
 #if TARGET_OS_TV
     // Let the focus engine drive the menu from the Siri Remote and controllers
@@ -772,10 +854,10 @@
     _controllerSupport.inputCaptured = NO;
 #if TARGET_OS_TV
     self.controllerUserInteractionEnabled = NO;
-#else
-    // Keyboard input goes back to the host
-    [_streamView becomeFirstResponder];
+    _remoteNav.enabled = YES;
 #endif
+    // Keyboard (and on tvOS the remote's presses) go back to the stream view
+    [_streamView becomeFirstResponder];
 }
 
 - (void) streamMenuRequestsDisconnect {

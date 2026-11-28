@@ -34,6 +34,9 @@ NS_ASSUME_NONNULL_BEGIN
 // Seconds Select must be held to open the menu (0 = the hold is off).
 + (NSTimeInterval)holdTime;
 
+// tvOS: use the Siri Remote as a gamepad during the stream (RemoteNavInput).
++ (BOOL)remoteAsController;
+
 // The stream is up: a good time to ask the host what it offers.
 - (void)streamStarted;
 

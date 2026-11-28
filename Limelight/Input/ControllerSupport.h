@@ -71,4 +71,15 @@
 // goes back to NO stay hidden from the host until they are released.
 @property (nonatomic) BOOL inputCaptured;
 
+// tvOS: the Siri Remote's buttons (Limelight flags, from RemoteNavInput). They
+// are merged into player 1; with no controller there the remote reports an
+// Xbox pad of its own, which is removed when a controller takes player 1.
+// Ignored while input is captured. Main thread only.
+-(void) updateRemoteButtons:(int)flags;
+
+// tvOS: the Siri Remote is in use (RemoteNavInput). While no controller holds
+// player 1, the remote's pad is reported as soon as the stream is up, so Steam
+// has found it by the time the remote is first used.
+@property (nonatomic) BOOL remoteEnabled;
+
 @end

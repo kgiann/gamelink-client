@@ -10,6 +10,7 @@
 #import "OnScreenControls.h"
 #import "Moonlight-Swift.h"
 #import "StreamConfiguration.h"
+#import "RemoteNavInput.h"
 
 @protocol UserInteractionDelegate <NSObject>
 
@@ -23,6 +24,10 @@
 #else
 @interface StreamView : UIView <X1KitMouseDelegate, UITextFieldDelegate, UIPointerInteractionDelegate>
 #endif
+
+// tvOS (GameLink): the Siri Remote as a gamepad instead of a mouse. Set before
+// setupStreamView:, which then leaves out the remote's mouse handling.
+@property (nonatomic, strong) RemoteNavInput* remoteNav;
 
 - (void) setupStreamView:(ControllerSupport*)controllerSupport
      interactionDelegate:(id<UserInteractionDelegate>)interactionDelegate

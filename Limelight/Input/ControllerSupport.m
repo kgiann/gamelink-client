@@ -10,6 +10,7 @@
 #import "Controller.h"
 #import "ControllerButtonRemap.h"
 #import "SelectHoldTracker.h"
+#import "RemoteNavTracker.h"
 
 #import "OnScreenControls.h"
 
@@ -51,7 +52,11 @@ static const double MOUSE_SPEED_DIVISOR = 1.25;
     float accumulatedScrollY;
     
     OnScreenControls *_osc;
+    // The OSC's virtual controller, merged with player 1. tvOS has no on-screen
+    // controls, so there it carries the Siri Remote (updateRemoteButtons:).
     Controller *_oscController;
+    // The remote reported player 1 as a pad of its own (no controller there).
+    BOOL _remoteOwnsPad;
     
 #define EMULATING_SELECT     0x1
 #define EMULATING_SPECIAL    0x2
@@ -354,7 +359,78 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
 
 -(uint16_t) getActiveGamepadMask
 {
-    return (_multiController ? _controllerNumbers : 1) | (_oscEnabled ? 1 : 0);
+    return (_multiController ? _controllerNumbers : 1) | (_oscEnabled || _remoteOwnsPad ? 1 : 0);
+}
+
+#pragma mark - Siri Remote (tvOS)
+
+_Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG &&
+               RemoteNavButtonLeft == LEFT_FLAG && RemoteNavButtonRight == RIGHT_FLAG &&
+               RemoteNavButtonStart == PLAY_FLAG && RemoteNavButtonGuide == SPECIAL_FLAG &&
+               RemoteNavButtonA == A_FLAG && RemoteNavButtonB == B_FLAG,
+               "RemoteNavButton values must match the Limelight button flags");
+
+-(void) updateRemoteButtons:(int)flags
+{
+    if (_inputCaptured) {
+        return;
+    }
+    Controller* remote = _oscController;
+    Controller* player1 = remote.mergedWithController;
+    if (player1 == nil && !_remoteOwnsPad && flags == 0) {
+        // Nothing to let go of, and no reason to create a pad for it.
+        return;
+    }
+    @synchronized(remote) {
+        remote.lastButtonFlags = flags;
+    }
+    if (player1 != nil) {
+        // updateFinished merges the remote's buttons into player 1's.
+        [self updateFinished:player1];
+    }
+    else {
+        if (!_remoteOwnsPad) {
+            Log(LOG_I, @"Siri Remote: reporting player 1 (no controller connected)");
+            _remoteOwnsPad = YES;
+        }
+        [self updateFinished:remote];
+    }
+}
+
+// No controller holds host pad 0: give it to the remote now rather than on
+// its first use (Steam takes seconds to notice a new pad). The caller reports
+// the arrival.
+-(BOOL) claimPadForRemote
+{
+    if (!_remoteEnabled || _oscController.mergedWithController != nil ||
+        (!_multiController && _controllers.count > 0)) {
+        return NO;
+    }
+    [_controllerStreamLock lock];
+    if (!_remoteOwnsPad) {
+        Log(LOG_I, @"Siri Remote: reporting player 1 (no controller connected)");
+        _remoteOwnsPad = YES;
+    }
+    [_controllerStreamLock unlock];
+    return YES;
+}
+
+// A controller is taking host pad 0: remove the remote's pad first, so the
+// host creates the controller's own type instead of keeping the remote's.
+-(void) releaseRemotePad
+{
+    [_controllerStreamLock lock];
+    @synchronized(_oscController) {
+        if (_remoteOwnsPad) {
+            _remoteOwnsPad = NO;
+            if (_oscController.reportedArrival) {
+                Log(LOG_I, @"Siri Remote: giving player 1 to the controller");
+                LiSendMultiControllerEvent(0, [self getActiveGamepadMask] & ~1, 0, 0, 0, 0, 0, 0, 0);
+                _oscController.reportedArrival = NO;
+            }
+        }
+    }
+    [_controllerStreamLock unlock];
 }
 
 #pragma mark - Hold Select for the menu, and menu input capture
@@ -555,6 +631,18 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
         return;
     }
     _inputCaptured = inputCaptured;
+
+    if (inputCaptured) {
+        // The Siri Remote lets go too (RemoteNavInput sends nothing meanwhile).
+        @synchronized(_oscController) {
+            if (_remoteOwnsPad) {
+                _oscController.lastButtonFlags = 0;
+                if (_oscController.reportedArrival) {
+                    LiSendMultiControllerEvent(0, [self getActiveGamepadMask], 0, 0, 0, 0, 0, 0, 0);
+                }
+            }
+        }
+    }
 
     for (Controller* controller in _controllers.allValues) {
         @synchronized(controller) {
@@ -944,6 +1032,10 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
         supportedButtonFlags =
             PLAY_FLAG | BACK_FLAG | UP_FLAG | DOWN_FLAG | LEFT_FLAG | RIGHT_FLAG |
             LB_FLAG | RB_FLAG | LS_CLK_FLAG | RS_CLK_FLAG | A_FLAG | B_FLAG | X_FLAG | Y_FLAG;
+#if TARGET_OS_TV
+        // The Siri Remote (Play/Pause held is the Guide button)
+        supportedButtonFlags |= SPECIAL_FLAG;
+#endif
     }
 
     // Report the new controller to the host
@@ -1518,6 +1610,10 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
         
         Controller* limeController = [self assignController:controller];
         if (limeController) {
+            if ([self hostIndexForController:limeController] == 0) {
+                [self releaseRemotePad];
+            }
+            
             // Register callbacks on the new controller
             [self registerControllerCallbacks:controller];
             
@@ -1574,6 +1670,11 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
             // Inform the server of the updated active gamepads before removing this controller
             [self updateFinished:limeController];
             [self->_controllers removeObjectForKey:[NSNumber numberWithInteger:controller.playerIndex]];
+            
+            // Player 1 is free again: the Siri Remote takes it
+            if ([self claimPadForRemote]) {
+                [self reportControllerArrivalLocked:self->_oscController];
+            }
             
             // Re-evaluate the on-screen control mode
             [self updateAutoOnScreenControlMode];
@@ -1650,6 +1751,9 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
             pending = YES;
         }
     }
+    if (_remoteOwnsPad && ![self reportControllerArrivalLocked:_oscController]) {
+        pending = YES;
+    }
     
     if (!pending) {
         return;
@@ -1672,6 +1776,7 @@ UPDATE_BUTTON_FLAG(controller, [self mapFlag:(srcFlag) forController:(controller
     // the first input, so its virtual pads (with the right type and battery
     // state) exist as soon as the stream starts.
     Log(LOG_I, @"Connection established, reporting %lu controller(s)", (unsigned long)_controllers.count);
+    [self claimPadForRemote];
     [self reportPendingArrivals:0];
 }
 

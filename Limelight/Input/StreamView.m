@@ -63,8 +63,11 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     [self addSubview:keyInputField];
     
 #if TARGET_OS_TV
-    // tvOS requires RelativeTouchHandler to manage Apple Remote input
-    self->touchHandler = [[RelativeTouchHandler alloc] initWithView:self];
+    // tvOS requires RelativeTouchHandler to manage Apple Remote input, unless
+    // the remote is a gamepad (its presses then go to remoteNav).
+    if (self.remoteNav == nil) {
+        self->touchHandler = [[RelativeTouchHandler alloc] initWithView:self];
+    }
 #else
     // iOS uses RelativeTouchHandler or AbsoluteTouchHandler depending on user preference
     if (settings.absoluteTouchMode) {
@@ -552,6 +555,10 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     
     if (@available(iOS 13.4, tvOS 13.4, *)) {
         for (UIPress* press in presses) {
+            if ([self.remoteNav handlePress:press down:YES]) {
+                handled = YES;
+                continue;
+            }
             // For now, we'll treated it as handled if we handle at least one of the
             // UIPress events inside the set.
             if ([KeyboardSupport sendKeyEventForPress:press down:YES]) {
@@ -571,6 +578,10 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     
     if (@available(iOS 13.4, tvOS 13.4, *)) {
         for (UIPress* press in presses) {
+            if ([self.remoteNav handlePress:press down:NO]) {
+                handled = YES;
+                continue;
+            }
             // For now, we'll treated it as handled if we handle at least one of the
             // UIPress events inside the set.
             if ([KeyboardSupport sendKeyEventForPress:press down:NO]) {
@@ -582,6 +593,19 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     
     if (!handled) {
         [super pressesEnded:presses withEvent:event];
+    }
+}
+
+- (void)pressesCancelled:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
+    // A gesture recognizer took the press: let the remote's button go.
+    BOOL handled = NO;
+    for (UIPress* press in presses) {
+        if ([self.remoteNav handlePress:press down:NO]) {
+            handled = YES;
+        }
+    }
+    if (!handled) {
+        [super pressesCancelled:presses withEvent:event];
     }
 }
 

@@ -77,6 +77,7 @@ static const int bitratePresets[] = {
     UISegmentedControl* _framePacingToggle;
     UISegmentedControl* _optimizeToggle;
     UISegmentedControl* _multiControllerToggle;
+    UISegmentedControl* _remoteAsControllerToggle; // tvOS only
     UISegmentedControl* _swapABXYToggle;
     UISegmentedControl* _audioOnPCToggle;
     UISegmentedControl* _statsToggle;
@@ -234,6 +235,7 @@ static const int bitratePresets[] = {
     _audioOnPCToggle = [self appendToggleRow:@"PLAY AUDIO ON HOST PC"];
     _statsToggle = [self appendToggleRow:@"STATS OVERLAY"];
 #if TARGET_OS_TV
+    _remoteAsControllerToggle = [self appendToggleRow:@"SIRI REMOTE AS CONTROLLER"];
     _topShelfSelector = [self appendRow:@"TOP SHELF" items:@[@"Carousel", @"Posters"]];
 #endif
 
@@ -356,6 +358,7 @@ static const int bitratePresets[] = {
     _audioOnPCToggle.selectedSegmentIndex       = [self boolPref:kGLPlayAudioOnPC fallback:settings.playAudioOnPC] ? 1 : 0;
     _statsToggle.selectedSegmentIndex           = [self boolPref:kGLStatsOverlay fallback:settings.statsOverlay] ? 1 : 0;
     _menuHoldSelector.selectedSegmentIndex      = [self menuHoldIndexForTime:[GLStreamMenuOverlay holdTime]];
+    _remoteAsControllerToggle.selectedSegmentIndex = [GLStreamMenuOverlay remoteAsController] ? 1 : 0;
 #if TARGET_OS_TV
     _topShelfSelector.selectedSegmentIndex      = [GLTopShelfBridge topShelfStyle] == GLTopShelfStylePosters ? 1 : 0;
 #endif
@@ -434,6 +437,9 @@ static const int bitratePresets[] = {
     [defaults setBool:btMouse forKey:kGLBtMouse];
     [defaults setBool:absoluteTouch forKey:kGLAbsoluteTouch];
     [defaults setBool:stats forKey:kGLStatsOverlay];
+#if TARGET_OS_TV
+    [defaults setBool:[self toggleOn:_remoteAsControllerToggle] forKey:kGLRemoteAsController];
+#endif
     if (_menuHoldSelector.selectedSegmentIndex >= 0) {
         [defaults setDouble:menuHoldTimes[_menuHoldSelector.selectedSegmentIndex] forKey:kGLMenuHoldTime];
     }

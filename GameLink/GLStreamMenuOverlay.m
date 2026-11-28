@@ -16,6 +16,7 @@
 
 NSString* const kGLMenuHoldTime = @"GLMenuHoldTime";
 const NSTimeInterval kGLMenuHoldTimeDefault = 1.0;
+NSString* const kGLRemoteAsController = @"GLRemoteAsController";
 
 // Show the ring only once a press has lasted this long (at most half the hold
 // time), so an ordinary Select press never brings it up.
@@ -416,6 +417,11 @@ static UIColor* GLDestructiveColor(void) {
         return kGLMenuHoldTimeDefault;
     }
     return MAX(0, [value doubleValue]);
+}
+
++ (BOOL)remoteAsController {
+    id value = [[NSUserDefaults standardUserDefaults] objectForKey:kGLRemoteAsController];
+    return value == nil || [value boolValue];
 }
 
 - (instancetype)initWithViewController:(UIViewController*)viewController

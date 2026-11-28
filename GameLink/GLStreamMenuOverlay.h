@@ -22,6 +22,8 @@ NS_ASSUME_NONNULL_BEGIN
 // off. Unset means kGLMenuHoldTimeDefault.
 extern NSString* const kGLMenuHoldTime;
 extern const NSTimeInterval kGLMenuHoldTimeDefault;
+// tvOS: BOOL, the Siri Remote acts as a gamepad in the stream. Unset means YES.
+extern NSString* const kGLRemoteAsController;
 
 @interface GLStreamMenuOverlay : NSObject <StreamMenuOverlay>
 
