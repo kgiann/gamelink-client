@@ -333,6 +333,10 @@ typedef NS_ENUM(NSInteger, GLMenuItem) {
     return _open;
 }
 
+- (BOOL)launchCoverShown {
+    return _coverView != nil;
+}
+
 - (void)streamStarted {
     [self refreshCapabilities];
     [self startPendingSteamLaunch];
@@ -532,6 +536,7 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
         [poster.widthAnchor constraintEqualToConstant:posterHeight * 2 / 3],
     ]];
     _coverView = cover;
+    [_delegate streamMenuLaunchCoverChanged];
     _coverDetail = detail;
     [_bannerLabel removeFromSuperview];
     _bannerLabel = nil;
@@ -554,6 +559,7 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
         }
         self->_coverView = nil;
         self->_coverDetail = nil;
+        [self->_delegate streamMenuLaunchCoverChanged];
         [UIView animateWithDuration:0.5 animations:^{
             cover.alpha = 0;
         } completion:^(BOOL finished) {

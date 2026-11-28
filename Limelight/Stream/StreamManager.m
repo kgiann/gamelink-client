@@ -19,12 +19,20 @@
 
 #include <Limelight.h>
 
+static NSData* gReconnectRiKey;
+static int gReconnectRiKeyId;
+static CFAbsoluteTime gReconnectKeyTime;
+
 @implementation StreamManager {
     StreamConfiguration* _config;
 
     UIView* _renderView;
     id<ConnectionCallbacks> _callbacks;
     Connection* _connection;
+    // Set by stopStream. Before the connection exists (serverinfo, launch) a stop
+    // can only be noticed here; without it the stream would start anyway with
+    // nobody watching, and the next LiStartConnection would find it running.
+    BOOL _stopped;
 }
 
 - (id) initWithConfig:(StreamConfiguration*)config renderView:(UIView*)view connectionCallbacks:(id<ConnectionCallbacks>)callbacks {
@@ -32,8 +40,18 @@
     _config = config;
     _renderView = view;
     _callbacks = callbacks;
-    _config.riKey = [Utils randomBytes:16];
-    _config.riKeyId = arc4random();
+    @synchronized ([StreamManager class]) {
+        if (gReconnectRiKey != nil && CFAbsoluteTimeGetCurrent() - gReconnectKeyTime < 30) {
+            Log(LOG_I, @"Reusing the key of the attempt cancelled %.0f s ago", CFAbsoluteTimeGetCurrent() - gReconnectKeyTime);
+            _config.riKey = gReconnectRiKey;
+            _config.riKeyId = gReconnectRiKeyId;
+        }
+        else {
+            _config.riKey = [Utils randomBytes:16];
+            _config.riKeyId = arc4random();
+        }
+        gReconnectRiKey = nil;
+    }
     return self;
 }
 
@@ -99,6 +117,12 @@
     
     // Initializing the renderer must be done on the main thread
     dispatch_async(dispatch_get_main_queue(), ^{
+        @synchronized (self) {
+            if (self->_stopped) {
+                Log(LOG_I, @"Stream stopped before it connected -- not starting it");
+                return;
+            }
+        }
         VideoDecoderRenderer* renderer = [[VideoDecoderRenderer alloc] initWithView:self->_renderView callbacks:self->_callbacks streamAspectRatio:(float)self->_config.width / (float)self->_config.height useFramePacing:self->_config.useFramePacing];
         self->_connection = [[Connection alloc] initWithConfig:self->_config renderer:renderer connectionCallbacks:self->_callbacks];
         NSOperationQueue* opQueue = [[NSOperationQueue alloc] init];
@@ -106,9 +130,23 @@
     });
 }
 
+- (void) rememberKeyForReconnect
+{
+    @synchronized ([StreamManager class]) {
+        gReconnectRiKey = _config.riKey;
+        gReconnectRiKeyId = _config.riKeyId;
+        gReconnectKeyTime = CFAbsoluteTimeGetCurrent();
+    }
+}
+
 - (void) stopStream
 {
-    [_connection terminate];
+    Connection* connection;
+    @synchronized (self) {
+        _stopped = YES;
+        connection = _connection;
+    }
+    [connection terminate];
 }
 
 - (BOOL) launchApp:(HttpManager*)hMan receiveSessionUrl:(NSString**)sessionUrl {

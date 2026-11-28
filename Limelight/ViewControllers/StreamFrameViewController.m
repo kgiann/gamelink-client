@@ -12,6 +12,7 @@
 #import "ControllerSupport.h"
 #import "DataManager.h"
 #import "StreamMenuOverlay.h"
+#import "GLStyle.h"
 
 #include <sys/socket.h>
 #include <netinet/in.h>
@@ -52,9 +53,12 @@
     BOOL _playPauseConsumed;            // this press already did its job
     UITextView *_overlayView;
     UILabel *_stageLabel;
+    UILabel *_stageDetailLabel;  // the connection stage under "Starting X…"
+    UIView *_connectingView;     // GAMELINK, spinner, stage, as on the launch screen
+    BOOL _streamStarted;
     UILabel *_tipLabel;
     UIActivityIndicatorView *_spinner;
-    UIImageView *_backgroundImageView;
+    UIView *_backgroundImageView;
     StreamView *_streamView;
     UIScrollView *_scrollView;
     BOOL _userIsInteracting;
@@ -71,12 +75,31 @@
     if (_menuOverlay.isOpen) {
         [_menuOverlay cancel];
     }
+    else if (!_streamStarted || _menuOverlay.launchCoverShown) {
+        // Still connecting, or the "Starting X" cover is up: Back leaves.
+        [self cancelConnecting];
+    }
     else {
         // The remote as a gamepad: Menu/Back is B. (This recognizer must stay
         // on: an unhandled Menu press makes tvOS leave the stream.)
         [_remoteNav menuTapped];
     }
 }
+- (void)cancelConnecting {
+    Log(LOG_I, @"Back pressed while connecting -- cancelling");
+    if (!_streamStarted) {
+        [_streamMan rememberKeyForReconnect];
+    }
+    [[NSNotificationCenter defaultCenter] postNotificationName:@"GameLinkStreamCancelled" object:self];
+    [self returnToMainFrame];
+}
+
+// Controllers drive UIKit (B = Back) while connecting, under the launch cover
+// and while the menu is open; otherwise they only go to the host.
+- (void)updateControllerUserInteraction {
+    self.controllerUserInteractionEnabled = _menuOverlay.isOpen || !_streamStarted || _menuOverlay.launchCoverShown;
+}
+
 - (void)controllerPauseButtonDoublePressed:(id)sender {
     if (_menuOverlay.isOpen) {
         [_menuOverlay cancel];
@@ -164,34 +187,45 @@
     
     _settings = [[[DataManager alloc] init] getSettings];
     
-    // Show the launch background image behind the connecting UI. It sits above
-    // the (still empty) stream view and is removed once video content appears.
-    _backgroundImageView = [[UIImageView alloc] initWithFrame:self.view.bounds];
-    _backgroundImageView.image = [UIImage imageNamed:@"LaunchBackground"];
-    _backgroundImageView.contentMode = UIViewContentModeScaleAspectFill;
-    _backgroundImageView.clipsToBounds = YES;
-    [_backgroundImageView setUserInteractionEnabled:NO];
-    _backgroundImageView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    // The launch screen's look behind the connecting UI (the darkened art, then
+    // GAMELINK, spinner and the stage, centred): the hand-over from the launch
+    // screen is seamless. It sits below the (still empty) stream view and is
+    // removed once video content appears.
+    _backgroundImageView = [[GLBackdropView alloc] initWithStyle:GLBackdropStyleDimmed];
+    _backgroundImageView.frame = self.view.bounds;
     [self.view addSubview:_backgroundImageView];
 
+    UILabel* brand = [[UILabel alloc] init];
+    brand.text = @"GAMELINK";
+    brand.font = GLFontEyebrow();
+    brand.textColor = GLColorTertiaryText();
+
     _stageLabel = [[UILabel alloc] init];
-    [_stageLabel setUserInteractionEnabled:NO];
-    [_stageLabel setText:[NSString stringWithFormat:@"Starting %@...", self.streamConfig.appName]];
-    [_stageLabel sizeToFit];
+    _stageLabel.text = [NSString stringWithFormat:@"Starting %@…", self.streamConfig.appName];
+    _stageLabel.font = GLFontHero();
+    _stageLabel.textColor = GLColorText();
     _stageLabel.textAlignment = NSTextAlignmentCenter;
-    _stageLabel.textColor = [UIColor whiteColor];
-    _stageLabel.center = CGPointMake(self.view.frame.size.width / 2, self.view.frame.size.height / 2);
-    
-    _spinner = [[UIActivityIndicatorView alloc] init];
-    [_spinner setUserInteractionEnabled:NO];
-#if TARGET_OS_TV
-    [_spinner setActivityIndicatorViewStyle:UIActivityIndicatorViewStyleWhiteLarge];
-#else
-    [_spinner setActivityIndicatorViewStyle:UIActivityIndicatorViewStyleWhite];
-#endif
-    [_spinner sizeToFit];
+    _stageLabel.numberOfLines = 2;
+
+    _stageDetailLabel = [[UILabel alloc] init];
+    _stageDetailLabel.text = @" ";
+    _stageDetailLabel.font = GLFontBody();
+    _stageDetailLabel.textColor = GLColorSecondaryText();
+    _stageDetailLabel.textAlignment = NSTextAlignmentCenter;
+
+    _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
+    _spinner.color = UIColor.whiteColor;
     [_spinner startAnimating];
-    _spinner.center = CGPointMake(self.view.frame.size.width / 2, self.view.frame.size.height / 2 - _stageLabel.frame.size.height - _spinner.frame.size.height);
+
+    UIStackView* connecting = [[UIStackView alloc] initWithArrangedSubviews:@[ brand, _spinner, _stageLabel, _stageDetailLabel ]];
+    connecting.axis = UILayoutConstraintAxisVertical;
+    connecting.alignment = UIStackViewAlignmentCenter;
+    connecting.spacing = 12;
+    [connecting setCustomSpacing:20 afterView:brand];
+    [connecting setCustomSpacing:28 afterView:_spinner];
+    connecting.userInteractionEnabled = NO;
+    connecting.translatesAutoresizingMaskIntoConstraints = NO;
+    _connectingView = connecting;
     
     _controllerSupport = [[ControllerSupport alloc] initWithConfig:self.streamConfig delegate:self];
     _inactivityTimer = nil;
@@ -258,13 +292,13 @@
     
 #if TARGET_OS_TV
     if (_remoteNav != nil) {
-        [_tipLabel setText:@"Tip: Hold Play/Pause on the remote, or Select on a controller, for the menu"];
+        [_tipLabel setText:@"Press Back to cancel. In the stream, hold Play/Pause or Select for the menu."];
     }
     else if (_menuOverlay != nil) {
-        [_tipLabel setText:@"Tip: Hold Select on the controller, or press Play/Pause on the remote, for the menu"];
+        [_tipLabel setText:@"Press Back to cancel. In the stream, press Play/Pause or hold Select for the menu."];
     }
     else {
-        [_tipLabel setText:@"Tip: Tap the Play/Pause button on the Apple TV Remote to disconnect from your PC"];
+        [_tipLabel setText:@"Press Back to cancel. In the stream, press Play/Pause to disconnect."];
     }
 #else
     if (_menuOverlay != nil) {
@@ -275,10 +309,11 @@
     }
 #endif
     
-    [_tipLabel sizeToFit];
-    _tipLabel.textColor = [UIColor whiteColor];
+    _tipLabel.font = GLFontRowDetail();
+    _tipLabel.textColor = GLColorSecondaryText();
     _tipLabel.textAlignment = NSTextAlignmentCenter;
-    _tipLabel.center = CGPointMake(self.view.frame.size.width / 2, self.view.frame.size.height * 0.9);
+    _tipLabel.numberOfLines = 2;
+    _tipLabel.translatesAutoresizingMaskIntoConstraints = NO;
     
     _streamMan = [[StreamManager alloc] initWithConfig:self.streamConfig
                                             renderView:_streamView
@@ -335,9 +370,20 @@
         [self.view addSubview:_streamView];
     }
     
-    [self.view addSubview:_stageLabel];
-    [self.view addSubview:_spinner];
+    [self.view addSubview:_connectingView];
     [self.view addSubview:_tipLabel];
+    UILayoutGuide* safe = self.view.safeAreaLayoutGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [_connectingView.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+        [_connectingView.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor],
+        [_connectingView.widthAnchor constraintLessThanOrEqualToAnchor:safe.widthAnchor],
+        [_tipLabel.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+        [_tipLabel.widthAnchor constraintLessThanOrEqualToAnchor:safe.widthAnchor],
+        [_tipLabel.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-(GLStyleIsTV() ? 20 : 12)],
+    ]];
+#if TARGET_OS_TV
+    [self updateControllerUserInteraction];
+#endif
 }
 
 - (UIView *)viewForZoomingInScrollView:(UIScrollView *)scrollView {
@@ -483,6 +529,10 @@
 // This fires when the home button is pressed
 - (void)applicationDidEnterBackground:(UIApplication *)application {
     Log(LOG_I, @"Terminating stream immediately for backgrounding");
+    if (!_streamStarted) {
+        // Home while connecting: the return reconnects (see rememberKeyForReconnect).
+        [_streamMan rememberKeyForReconnect];
+    }
 
     if (_inactivityTimer != nil) {
         [_inactivityTimer invalidate];
@@ -513,8 +563,14 @@
     dispatch_async(dispatch_get_main_queue(), ^{
         // Leave the spinner spinning until it's obscured by
         // the first frame of video.
-        self->_stageLabel.hidden = YES;
+        self->_streamStarted = YES;
+        for (UIView* view in ((UIStackView*)self->_connectingView).arrangedSubviews) {
+            view.hidden = view != self->_spinner;
+        }
         self->_tipLabel.hidden = YES;
+#if TARGET_OS_TV
+        [self updateControllerUserInteraction];
+#endif
         
         [self->_streamView showOnScreenControls];
         
@@ -616,11 +672,9 @@
 - (void) stageStarting:(const char*)stageName {
     Log(LOG_I, @"Starting %s", stageName);
     dispatch_async(dispatch_get_main_queue(), ^{
-        NSString* lowerCase = [NSString stringWithFormat:@"%s in progress...", stageName];
+        NSString* lowerCase = [NSString stringWithFormat:@"%s…", stageName];
         NSString* titleCase = [[[lowerCase substringToIndex:1] uppercaseString] stringByAppendingString:[lowerCase substringFromIndex:1]];
-        [self->_stageLabel setText:titleCase];
-        [self->_stageLabel sizeToFit];
-        self->_stageLabel.center = CGPointMake(self.view.frame.size.width / 2, self->_stageLabel.center.y);
+        self->_stageDetailLabel.text = titleCase;
     });
 }
 
@@ -767,6 +821,7 @@
 
 - (void) videoContentShown {
     [_spinner stopAnimating];
+    [_connectingView removeFromSuperview];
     [_backgroundImageView removeFromSuperview];
     _backgroundImageView = nil;
     [self.view setBackgroundColor:[UIColor blackColor]];
@@ -827,7 +882,7 @@
     _controllerSupport.inputCaptured = YES;
 #if TARGET_OS_TV
     // Let the focus engine drive the menu from the Siri Remote and controllers
-    self.controllerUserInteractionEnabled = YES;
+    [self updateControllerUserInteraction];
     [self setNeedsFocusUpdate];
     [self updateFocusIfNeeded];
 #endif
@@ -836,11 +891,17 @@
 - (void) streamMenuDidClose {
     _controllerSupport.inputCaptured = NO;
 #if TARGET_OS_TV
-    self.controllerUserInteractionEnabled = NO;
+    [self updateControllerUserInteraction];
     _remoteNav.enabled = YES;
 #endif
     // Keyboard (and on tvOS the remote's presses) go back to the stream view
     [_streamView becomeFirstResponder];
+}
+
+- (void) streamMenuLaunchCoverChanged {
+#if TARGET_OS_TV
+    [self updateControllerUserInteraction];
+#endif
 }
 
 - (void) streamMenuRequestsDisconnect {

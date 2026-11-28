@@ -5,6 +5,22 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
 
 ## [main]
 
+### Back cancels connecting on Apple TV
+- Was: on the stream's connecting screen Back went to the host as B and the tip said to use Play/Pause; on the first
+  screen Back left the app mid-connect; the connecting screen had its own older look.
+- Now: Back (Menu on the remote, B on a controller) cancels at every stage: on the first screen while waking,
+  pairing check and app list (same as Cancel), and on the stream's connecting screen and under the "Starting X"
+  cover; the first screen then shows "Connection Cancelled". The tip says "Press Back to cancel" and how to open the
+  menu in the stream. The stream's connecting screen uses the first screen's look (GLStyle), so the hand-over is
+  seamless (`StreamFrameViewController cancelConnecting`, `StreamMenuOverlay launchCoverShown`). A stop while the
+  stream is still asking the host to start the app (before the connection exists) now also stops it
+  (`StreamManager _stopped`); before, the stream started anyway with no screen, and the next Connect aborted the app
+  in `LiStartConnection` (crash on the Apple TV, 29 Nov). Connecting again within 30 s of such a cancel reuses the
+  cancelled attempt's key (`StreamManager rememberKeyForReconnect`): g1 keeps the cancelled session pending for 10 s
+  and ignores new launches meanwhile, so a new key failed with "Failed to decrypt RTSP response".
+- Checked: simulator against an unreachable address (connecting screen, Back returns to "Connection Cancelled");
+  iOS and Mac Catalyst builds; 69 tests.
+
 ### Simpler stream menu, with Exit to Home Screen
 - Was: up to seven rows (Bring Back Big Picture always, Close Window and Force-Quit side by side, Sleep Host, Cancel
   Sleep); no way to leave for the Apple TV Home screen from the menu.

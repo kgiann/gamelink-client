@@ -242,8 +242,10 @@ static void GLResetDisplayMode(void) {
     // labelled Settings capsule takes Connect's place while nothing is set up.
     UIButton*                 _settingsButton;
     UIView*                   _tvContent;   // hidden until the first state, so launch shows no lone gear
+    BOOL                      _menuPressConsumed;
     UIButton*                 _setupButton;
 #endif
+    BOOL                      _streamCancelled; // Back pressed on the stream's connecting screen
 
     // Connection state
     TemporaryHost*            _selectedHost;
@@ -309,6 +311,12 @@ static void GLResetDisplayMode(void) {
     self.navigationItem.rightBarButtonItem = settingsItem;
 #endif
 
+    // Back on the stream's connecting screen (StreamFrameViewController).
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(streamCancelled:)
+                                                 name:@"GameLinkStreamCancelled"
+                                               object:nil];
+
     // Connect to host when GameLink becomes active.
     [[NSNotificationCenter defaultCenter] addObserver: self
                                              selector: @selector(applicationDidBecomeActive:)
@@ -337,6 +345,43 @@ static void GLResetDisplayMode(void) {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
+- (void)streamCancelled:(NSNotification*)notification {
+    _streamCancelled = YES;
+}
+
+#if TARGET_OS_TV
+// Back (Menu on the Siri Remote, B on a controller) while connecting cancels,
+// like the Cancel button; otherwise it leaves the app as usual. A press is
+// consumed whole (began and ended), or tvOS leaves the app on its release.
+- (void)pressesBegan:(NSSet<UIPress*>*)presses withEvent:(UIPressesEvent*)event {
+    for (UIPress* press in presses) {
+        if (press.type == UIPressTypeMenu && _connecting) {
+            _menuPressConsumed = YES;
+            [self cancelTapped];
+            return;
+        }
+    }
+    [super pressesBegan:presses withEvent:event];
+}
+
+- (void)pressesEnded:(NSSet<UIPress*>*)presses withEvent:(UIPressesEvent*)event {
+    if (_menuPressConsumed) {
+        for (UIPress* press in presses) {
+            if (press.type == UIPressTypeMenu) {
+                _menuPressConsumed = NO;
+                return;
+            }
+        }
+    }
+    [super pressesEnded:presses withEvent:event];
+}
+
+- (void)pressesCancelled:(NSSet<UIPress*>*)presses withEvent:(UIPressesEvent*)event {
+    _menuPressConsumed = NO;
+    [super pressesCancelled:presses withEvent:event];
+}
+#endif
+
 - (void)viewWillAppear:(BOOL)animated {
     Log(LOG_I, @"viewWillAppear");
     [super viewWillAppear:animated];
@@ -350,7 +395,12 @@ static void GLResetDisplayMode(void) {
     // The host app keeps running; Connect resumes it.
     if (_streamingState == GLStreamingStateActive) {
         _streamingState = GLStreamingStateInactive;
-        [self showStreamEndedState];
+        if (_streamCancelled) {
+            _streamCancelled = NO;
+            [self updateUI:GLStateError status:@"Connection Cancelled" detail:GL_PRESS @" Connect to try again."];
+        } else {
+            [self showStreamEndedState];
+        }
 #if TARGET_OS_TV
         // The host is still awake (it sleeps a while after the last client
         // leaves): show what is running now on the Top Shelf.

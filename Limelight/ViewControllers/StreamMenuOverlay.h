@@ -19,6 +19,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)streamMenuDidOpen;
 - (void)streamMenuDidClose;
 - (void)streamMenuRequestsDisconnect;
+// The full-screen "Starting X" cover appeared or went away (launchCoverShown).
+- (void)streamMenuLaunchCoverChanged;
 @end
 
 @protocol StreamMenuOverlay <NSObject>
@@ -28,6 +30,8 @@ NS_ASSUME_NONNULL_BEGIN
                               delegate:(id<StreamMenuOverlayDelegate>)delegate;
 
 @property (nonatomic, readonly) BOOL isOpen;
+// The full-screen cover over a Top Shelf game launch is up: Back leaves.
+@property (nonatomic, readonly) BOOL launchCoverShown;
 
 // Seconds Select must be held to open the menu (0 = the hold is off).
 + (NSTimeInterval)holdTime;
