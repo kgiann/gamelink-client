@@ -19,8 +19,6 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)streamMenuDidOpen;
 - (void)streamMenuDidClose;
 - (void)streamMenuRequestsDisconnect;
-// The host accepted a sleep request; the stream is about to drop.
-- (void)streamMenuHostWillSleep;
 @end
 
 @protocol StreamMenuOverlay <NSObject>

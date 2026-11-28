@@ -5,6 +5,17 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
 
 ## [main]
 
+### Simpler stream menu, with Exit to Home Screen
+- Was: up to seven rows (Bring Back Big Picture always, Close Window and Force-Quit side by side, Sleep Host, Cancel
+  Sleep); no way to leave for the Apple TV Home screen from the menu.
+- Now: rows only when they would do something: Resume; Bring Back Big Picture when neither Big Picture nor a game is in
+  front; one Quit Game row (the game when one runs) or Close Window (a non-Steam window otherwise); Exit to Home Screen
+  on tvOS (like the TV button: the game keeps running, coming back reconnects); Disconnect. Confirming Quit Game or
+  Close Window closes the menu; a failure shows as a banner over the stream. Sleep rows removed: the host sleeps by
+  itself (`GLStreamMenuOverlay rowSpecs`, `streamMenuHostWillSleep` removed).
+- Checked: simulator with sample host states (in a game, in Big Picture, launcher in front; Exit reaches Home); iOS and
+  Mac Catalyst builds; 69 tests.
+
 ### Apple TV screens restyled
 - Was: the first screen used oversized hand-picked text (76 pt state) over bright art, and its gear sat in the
   navigation bar with tvOS's rounded-rectangle bezel; Settings was a column of squashed full-width segmented

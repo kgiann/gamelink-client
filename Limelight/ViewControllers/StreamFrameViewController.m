@@ -39,7 +39,6 @@
     ControllerSupport *_controllerSupport;
     id<StreamMenuOverlay> _menuOverlay; // GameLink in-stream menu; nil in the Moonlight targets
     RemoteNavInput* _remoteNav;         // GameLink tvOS: the Siri Remote as a gamepad
-    BOOL _hostGoingToSleep;
     StreamManager *_streamMan;
     TemporarySettings *_settings;
     NSTimer *_inactivityTimer;
@@ -543,12 +542,6 @@
         // Allow the display to go to sleep now
         [UIApplication sharedApplication].idleTimerDisabled = NO;
         
-        // The user put the host to sleep from the menu: the drop is expected.
-        if (self->_hostGoingToSleep) {
-            [self returnToMainFrame];
-            return;
-        }
-        
         NSString* title;
         NSString* message;
         
@@ -853,11 +846,6 @@
 - (void) streamMenuRequestsDisconnect {
     Log(LOG_I, @"Stream menu requested disconnect");
     [self returnToMainFrame];
-}
-
-- (void) streamMenuHostWillSleep {
-    Log(LOG_I, @"Stream menu put the host to sleep");
-    _hostGoingToSleep = YES;
 }
 
 - (void)userInteractionBegan {

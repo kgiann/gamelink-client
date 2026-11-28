@@ -34,8 +34,7 @@ typedef NS_ENUM(NSInteger, GLMenuItem) {
     GLMenuItemFocusSteam,
     GLMenuItemCloseWindow,
     GLMenuItemQuitGame,
-    GLMenuItemCancelSleep,
-    GLMenuItemSleep,
+    GLMenuItemExitHome,  // tvOS: leave for the Home screen, like the TV button
     GLMenuItemDisconnect,
     GLMenuItemConfirm,  // the destructive choice of a confirmation
     GLMenuItemBack,     // "Cancel" in a confirmation
@@ -207,7 +206,7 @@ typedef NS_ENUM(NSInteger, GLMenuItem) {
 @property (nonatomic, copy) NSString* title;
 @property (nonatomic, copy, nullable) NSString* detail;
 @property (nonatomic) BOOL destructive;
-@property (nonatomic) BOOL hostAction;  // disabled while the host is busy or going to sleep
+@property (nonatomic) BOOL hostAction;  // disabled while the host is busy
 @end
 
 @implementation GLMenuRowSpec
@@ -290,7 +289,6 @@ typedef NS_ENUM(NSInteger, GLMenuItem) {
     NSString* _message;
     BOOL _messageIsError;
     BOOL _busy;
-    BOOL _hostSleeping;
     GLMenuItem _confirming;
     GLMenuItem _selected;
     NSTimer* _statusTimer;
@@ -823,18 +821,21 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
             break;
         }
 
-        case GLMenuItemCancelSleep: {
-            [self run:GLHostActionCancelSleep busyMessage:@"Cancelling sleep…" then:^(GLHostActionResult* result) {
-                [self showMessage:[result.result isEqualToString:@"cancelled"] ? @"Sleep cancelled." : @"No sleep was pending."
-                            error:NO];
-                [self refreshStatus];
-            }];
+        case GLMenuItemExitHome: {
+            // Same as the TV button: the app goes to the background, which ends
+            // the stream (the host keeps the game running); coming back
+            // reconnects. UIApplication's suspend is private, fine for this
+            // private app.
+            [self close];
+            SEL suspend = NSSelectorFromString(@"suspend");
+            if ([UIApplication.sharedApplication respondsToSelector:suspend]) {
+                ((void (*)(id, SEL))[UIApplication.sharedApplication methodForSelector:suspend])(UIApplication.sharedApplication, suspend);
+            }
             break;
         }
 
         case GLMenuItemCloseWindow:
         case GLMenuItemQuitGame:
-        case GLMenuItemSleep:
             _confirming = item;
             _selected = GLMenuItemBack;
             [self render];
@@ -857,7 +858,13 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
     }
 }
 
+// Quit Game and Close Window close the menu at once: the result shows on the
+// stream itself. A failure is reported in a banner over the stream (see
+// showMessage), and in the menu if it is opened again meanwhile.
 - (void)runConfirmed:(GLMenuItem)item {
+    if (item == GLMenuItemQuitGame || item == GLMenuItemCloseWindow) {
+        [self close];
+    }
     switch (item) {
         case GLMenuItemQuitGame: {
             NSString* game = [self gameName];
@@ -875,16 +882,6 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
                 self->_quitPolls = 0;
                 [self showMessage:[NSString stringWithFormat:@"Closing %@…", game] error:NO];
                 [self pollQuit:game];
-            }];
-            break;
-        }
-
-        case GLMenuItemSleep: {
-            [self run:GLHostActionSleep busyMessage:@"Asking the host to sleep…" then:^(GLHostActionResult* result) {
-                self->_hostSleeping = YES;
-                NSInteger seconds = result.sleepIn >= 0 ? result.sleepIn : 3;
-                [self showMessage:[NSString stringWithFormat:@"The host sleeps in %ld s. The stream will end.", (long)seconds] error:NO];
-                [self->_delegate streamMenuHostWillSleep];
             }];
             break;
         }
@@ -960,6 +957,9 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
 - (void)showMessage:(NSString*)message error:(BOOL)error {
     _message = message;
     _messageIsError = error;
+    if (error && !_open) {
+        [self showBanner:message error:YES sticky:NO];
+    }
     [self render];
 }
 
@@ -1133,42 +1133,37 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
     };
 
     if (_confirming != GLMenuItemNone) {
-        NSString* confirm = _confirming == GLMenuItemQuitGame ? @"Force-Quit"
-            : _confirming == GLMenuItemSleep ? @"Sleep"
-            : @"Close Window";
+        NSString* confirm = _confirming == GLMenuItemQuitGame ? @"Quit Game" : @"Close Window";
         add(GLMenuItemBack, @"Cancel", nil, NO, NO);
         add(GLMenuItemConfirm, confirm, nil, YES, YES);
         return specs;
     }
 
     add(GLMenuItemResume, @"Resume", nil, NO, NO);
-    if ([_caps allows:GLHostActionFocusSteam]) {
+    // Only what would do something now (all of it while the status is unknown):
+    // Big Picture is offered when neither it nor a game is in front.
+    if ([_caps allows:GLHostActionFocusSteam] && (_status == nil || (!_status.bigPicture && !_status.gameRunning))) {
         add(GLMenuItemFocusSteam, @"Bring Back Big Picture", @"Put Steam Big Picture in front", NO, YES);
     }
-    if ([_caps allows:GLHostActionCloseWindow] && _status.foreground.length > 0 &&
-        ![_status.foregroundProcess.lowercaseString hasPrefix:@"steam"]) {
-        add(GLMenuItemCloseWindow, @"Close Window in Front", _status.foreground, NO, YES);
-    }
+    // One row for getting rid of what is in front: the game when one runs (the
+    // host asks it to close, then ends it), else a non-Steam window (Alt+F4).
+    BOOL foreignWindow = _status.foreground.length > 0 && ![_status.foregroundProcess.lowercaseString hasPrefix:@"steam"];
     if ([_caps allows:GLHostActionQuitGame] && (_status == nil || _status.gameRunning || _status.quitInProgress)) {
-        add(GLMenuItemQuitGame, @"Force-Quit Game", _status.gameName.length > 0 ? _status.gameName : nil, YES, YES);
+        add(GLMenuItemQuitGame, @"Quit Game", _status.gameName.length > 0 ? _status.gameName : nil, YES, YES);
+    } else if ([_caps allows:GLHostActionCloseWindow] && foreignWindow) {
+        add(GLMenuItemCloseWindow, @"Close Window", _status.foreground, YES, YES);
     }
-    if ([_caps allows:GLHostActionCancelSleep] && _status.sleepPending) {
-        add(GLMenuItemCancelSleep, @"Cancel Sleep",
-            _status.sleepIn >= 0 ? [NSString stringWithFormat:@"The host sleeps in %ld s", (long)_status.sleepIn] : nil, NO, YES);
-    }
-    if ([_caps allows:GLHostActionSleep]) {
-        add(GLMenuItemSleep, @"Sleep Host", @"Ends the stream", YES, YES);
-    }
-    add(GLMenuItemDisconnect, @"Disconnect", nil, NO, NO);
+#if TARGET_OS_TV
+    add(GLMenuItemExitHome, @"Exit to Home Screen", _status.gameRunning ? @"The game keeps running" : nil, NO, NO);
+#endif
+    add(GLMenuItemDisconnect, @"Disconnect", @"Back to GameLink", NO, NO);
     return specs;
 }
 
 - (NSString*)titleText {
     switch (_confirming) {
         case GLMenuItemQuitGame:
-            return @"Force-quit the game?";
-        case GLMenuItemSleep:
-            return @"Put the host to sleep?";
+            return @"Quit the game?";
         case GLMenuItemCloseWindow:
             return @"Close the window in front?";
         default:
@@ -1187,8 +1182,6 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
         case GLMenuItemQuitGame:
             return [NSString stringWithFormat:@"%@ closes without saving. Steam keeps running and Big Picture comes back.",
                     _status.gameName.length > 0 ? _status.gameName : @"The game"];
-        case GLMenuItemSleep:
-            return @"The stream ends and the host sleeps 3 s later. Connecting again wakes it.";
         case GLMenuItemCloseWindow:
             if (_status.foreground.length > 0) {
                 return [NSString stringWithFormat:@"“%@” (%@) gets the same request as Alt+F4.", _status.foreground, _status.foregroundProcess];
@@ -1277,7 +1270,7 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
         GLMenuRow* row = _rows[i];
         [row setTitle:spec.title detail:spec.detail];
         row.destructive = spec.destructive;
-        row.enabled = !(spec.hostAction && (_busy || _hostSleeping));
+        row.enabled = !(spec.hostAction && _busy);
     }
 
     // Keep the selection on an enabled row.
