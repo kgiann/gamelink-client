@@ -697,6 +697,8 @@
 
 - (void) setHdrMode:(bool)enabled {
     Log(LOG_I, @"HDR is now: %s", enabled ? "active" : "inactive");
+    // GameLink: remembered so the next connect can switch the display mode early
+    [[NSUserDefaults standardUserDefaults] setBool:enabled forKey:@"GLLastStreamHdr"];
     dispatch_async(dispatch_get_main_queue(), ^{
         [self updatePreferredDisplayMode:YES];
     });

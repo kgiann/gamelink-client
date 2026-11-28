@@ -6,13 +6,21 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
 ## [main]
 
 ### Start-of-stream audio kept
-- Was: the client threw away the first 500 ms of audio, a workaround for GFE hosts that buffer audio before the client
-  is ready. GameLink starts capturing only after the client's audio ping, so this was live sound: the start of Steam
-  Big Picture's intro on a plain connect was cut.
+- Was: the start of Steam Big Picture's intro on a plain connect was cut, for two reasons. The client threw away the
+  first 500 ms of audio, a workaround for GFE hosts that buffer audio before the client is ready (GameLink starts
+  capturing only after the client's audio ping, so this was live sound). And the Apple TV switched the TV into HDR
+  only when the host reported HDR, right at stream start; the HDMI re-sync mutes the TV's audio outputs (optical to the
+  Z-5500 included) for a second or two.
 - Now: no initial drop when the host is Sunshine/GameLink (`IS_SUNSHINE()`), GFE unchanged
-  (`moonlight-common-c/src/AudioStream.c` `AudioReceiveThreadProc`). moonlight-common-c, enet and X1Kit are now vendored as
+  (`moonlight-common-c/src/AudioStream.c` `AudioReceiveThreadProc`). On tvOS, `GLLaunchViewController` requests the
+  stream's display mode (settings frame rate, last stream's HDR state, `GLLastStreamHdr` written by
+  `StreamFrameViewController setHdrMode:`) as soon as connecting starts, and resets it if the connect fails or is
+  cancelled, so the switch is over before the stream starts. moonlight-common-c, enet and X1Kit are now vendored as
   plain files instead of submodules pointing at the upstream repositories.
-- Checked: GameLink TV device build installed on the Apple TV.
+- Checked: on the Apple TV with the Z-5500 on optical, the intro now starts on time (from the second connect; the first
+  only learns the HDR state). With AirPods the drop fix alone was enough. An inaudible keep-awake signal was tried and
+  dropped: not needed. Side effect: the TV no longer blanks at stream start, so the host's Big Picture restart can
+  show briefly (reported to the host session).
 
 ### In-stream host actions menu (hold Select)
 - Was: the only in-stream control was the exit combo; force-quitting a game, bringing Big Picture back or sleeping g1

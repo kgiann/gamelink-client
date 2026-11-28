@@ -26,6 +26,18 @@
 
 #import <VideoToolbox/VideoToolbox.h>
 #import <AVFoundation/AVFoundation.h>
+#if TARGET_OS_TV
+#import <AVFoundation/AVDisplayCriteria.h>
+#import <AVKit/AVDisplayManager.h>
+#import <AVKit/UIWindow.h>
+
+@interface AVDisplayCriteria()
+- (id)initWithRefreshRate:(float)arg1 videoDynamicRange:(int)arg2;
+@end
+#endif
+
+// Written by StreamFrameViewController when the host reports its HDR state
+NSString* const kGLLastStreamHdr = @"GLLastStreamHdr";
 
 extern NSString* const kGLHostAddress;
 extern NSString* const kGLAppName;
@@ -58,6 +70,32 @@ typedef NS_ENUM(NSInteger, GLStreamingState) {
     GLStreamingStateInactive,       ///< Should not auto reactivate
     GLStreamingStateActive,         ///< Is currently active
 };
+
+#pragma mark - Early display mode switch
+
+// Switching the TV into HDR (or another refresh rate) renegotiates HDMI, and the TV mutes
+// its audio outputs for a second or two. StreamFrameViewController switches when the host
+// reports its HDR state, right as the stream's first sound (Big Picture's intro) plays.
+// Ask for the same mode (its refresh rate, last stream's HDR state) as soon as we start
+// connecting, so the switch is over before the stream starts and matches it.
+static void GLPreSwitchDisplayMode(void) {
+#if TARGET_OS_TV
+    TemporarySettings* settings = [[[DataManager alloc] init] getSettings];
+    BOOL hdr = [[NSUserDefaults standardUserDefaults] boolForKey:kGLLastStreamHdr];
+    UIWindow* window = [[[UIApplication sharedApplication] delegate] window];
+    window.avDisplayManager.preferredDisplayCriteria =
+        [[AVDisplayCriteria alloc] initWithRefreshRate:[settings.framerate floatValue]
+                                     videoDynamicRange:hdr ? 2 : 0]; // HDR10 : SDR
+    Log(LOG_I, @"Display mode requested early: %d fps, %s", [settings.framerate intValue], hdr ? "HDR" : "SDR");
+#endif
+}
+
+static void GLResetDisplayMode(void) {
+#if TARGET_OS_TV
+    UIWindow* window = [[[UIApplication sharedApplication] delegate] window];
+    window.avDisplayManager.preferredDisplayCriteria = nil;
+#endif
+}
 
 @implementation GLLaunchViewController {
     // UI elements (built in code)
@@ -356,6 +394,7 @@ typedef NS_ENUM(NSInteger, GLStreamingState) {
 
     _connecting = YES;
     [self updateUI:GLStateConnecting status:@"Connecting…" detail:hostAddress];
+    GLPreSwitchDisplayMode();
 
     // Find an existing saved host so we can reuse its certificate/MAC, or create a fresh one
     DataManager* dataMan = [[DataManager alloc] init];
@@ -616,6 +655,7 @@ typedef NS_ENUM(NSInteger, GLStreamingState) {
     dispatch_async(dispatch_get_main_queue(), ^{
         if (gen != self->_connectGeneration) return; // superseded/cancelled
         self->_connecting = NO;
+        GLResetDisplayMode();
         [self updateUI:GLStateError status:title detail:detail];
     });
 }
@@ -627,6 +667,7 @@ typedef NS_ENUM(NSInteger, GLStreamingState) {
 - (void)cancelInFlightConnection {
     _connectGeneration++;
     _connecting = NO;
+    GLResetDisplayMode();
     [_opQueue cancelAllOperations];
     if (_pairAlert) {
         [_pairAlert dismissViewControllerAnimated:NO completion:nil];
