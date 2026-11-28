@@ -5,6 +5,15 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
 
 ## [main]
 
+### Start-of-stream audio kept
+- Was: the client threw away the first 500 ms of audio, a workaround for GFE hosts that buffer audio before the client
+  is ready. GameLink starts capturing only after the client's audio ping, so this was live sound: the start of Steam
+  Big Picture's intro on a plain connect was cut.
+- Now: no initial drop when the host is Sunshine/GameLink (`IS_SUNSHINE()`), GFE unchanged
+  (`moonlight-common-c/src/AudioStream.c` `AudioReceiveThreadProc`). moonlight-common-c, enet and X1Kit are now vendored as
+  plain files instead of submodules pointing at the upstream repositories.
+- Checked: GameLink TV device build installed on the Apple TV.
+
 ### In-stream host actions menu (hold Select)
 - Was: the only in-stream control was the exit combo; force-quitting a game, bringing Big Picture back or sleeping g1
   needed the PC.

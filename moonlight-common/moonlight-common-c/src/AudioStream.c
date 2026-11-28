@@ -245,7 +245,11 @@ static void AudioReceiveThreadProc(void* context) {
     int waitingForAudioMs;
 
     packet = NULL;
-    packetsToDrop = 500 / AudioPacketDuration;
+
+    // GFE buffers audio before we are ready to receive it, so we drop the
+    // first 500 ms to catch up. Sunshine only starts capturing audio after
+    // our audio ping, so its first packets are live audio and must be kept.
+    packetsToDrop = IS_SUNSHINE() ? 0 : 500 / AudioPacketDuration;
 
     if (setNonFatalRecvTimeoutMs(rtpSocket, UDP_RECV_POLL_TIMEOUT_MS) < 0) {
         // SO_RCVTIMEO failed, so use select() to wait
