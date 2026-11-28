@@ -5,11 +5,11 @@ clone_depth: 1
 environment:
   matrix:
     - APPVEYOR_BUILD_WORKER_IMAGE: macOS-Sonoma
-      SCHEME: Moonlight
+      SCHEME: GameLink
       SDK: iphonesimulator
       PLATFORM: iOS
     - APPVEYOR_BUILD_WORKER_IMAGE: macOS-Sonoma
-      SCHEME: Moonlight TV
+      SCHEME: GameLink TV
       SDK: appletvsimulator
       PLATFORM: tvOS
 
