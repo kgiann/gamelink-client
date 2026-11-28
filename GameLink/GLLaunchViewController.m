@@ -765,6 +765,9 @@ static void GLResetDisplayMode(void) {
             // More Info: Big Picture with the game's page, nothing started.
             if ([caps allowsSteamLibrary]) {
                 [GLStreamMenuOverlay setPendingSteamPage:link.appId];
+                // The host then skips its Big Picture restart (and the window
+                // flash), which would otherwise swallow the page request.
+                self->_streamConfig.gameLinkDirectLaunch = YES;
             }
             startStream();
             return;
