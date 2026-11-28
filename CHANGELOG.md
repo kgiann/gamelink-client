@@ -5,6 +5,17 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
 
 ## [main]
 
+### Top Shelf on the Apple TV
+- Was: GameLink's top-row tile was a static image; starting a particular game meant opening Big Picture first.
+- Now: a Top Shelf extension (`GameLink TV Top Shelf`) shows the host's installed Steam games as posters, the running
+  game first with a "NOW PLAYING"/"Continue" poster. It asks the host only while the row is shown and after a stream ends, and never
+  wakes g1: a 1.5 s `/serverinfo` probe, then status, library and new art. Asleep, it shows the cached library with the
+  last running game still first (App Group `group.com.kgiann.GameLink`; client identity in the keychain under that
+  group). Picking a game opens `gamelink://game?appid=`; the app wakes the host, then continues the running game, or
+  starts the stream and launches the game behind a "Starting X" cover, asking before it quits a different one. Without
+  the `steam` feature or `steam_library` permission the row offers "Open GameLink" and the app says what is missing.
+- Checked: tvOS (simulator and device), iOS and Mac Catalyst build; `GameLinkTests/run-tests.sh` passes; row checked in
+  the Apple TV simulator against a fake host and by the user on the Apple TV against g1.
 ### Start-of-stream audio kept
 - Was: the start of Steam Big Picture's intro on a plain connect was cut, for two reasons. The client threw away the
   first 500 ms of audio, a workaround for GFE hosts that buffer audio before the client is ready (GameLink starts
