@@ -18,7 +18,8 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
   layout settings then treat the remote like player 1, so changing any of them, or using another player 1
   controller, keeps the remote right as long as that controller's own labels are right. tvOS only; the log shows
   each controller's A/B flags and button symbols.
-- Checked: tvOS build. Not yet tried on the Apple TV.
+- Checked: tvOS build; tried by the user on the Apple TV against g1 with the 8BitDo as player 1 (its A/B remap
+  still in place): the 8BitDo and the remote both confirm with A/click and go back with B/Menu.
 
 ### Siri Remote navigates Steam in the stream
 - Was: on Apple TV the remote drove a host mouse, which g1 has disabled, so it did nothing in Big Picture.
