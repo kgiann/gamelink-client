@@ -12,8 +12,7 @@ Check out [the Moonlight wiki](https://github.com/moonlight-stream/moonlight-doc
 
 ## Building
 * Install Xcode from the [App Store page](https://apps.apple.com/us/app/xcode/id497799835)
-* Run `git clone --recursive https://github.com/moonlight-stream/moonlight-ios.git`
-  *  If you've already clone the repo without `--recursive`, run `git submodule update --init --recursive`
+* Clone this repository (moonlight-common-c, enet and X1Kit are included as plain files; there are no submodules)
 * Open Moonlight.xcodeproj in Xcode
 * To run on a real device, you will need to locally modify the signing options:
     * Click on "Moonlight" at the top of the left sidebar

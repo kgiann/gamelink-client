@@ -14,7 +14,6 @@ environment:
       PLATFORM: tvOS
 
 before_build:
-  - 'git submodule update --init --recursive'
   - sh: 'xcodebuild -downloadPlatform $PLATFORM'
 
 build_script:
