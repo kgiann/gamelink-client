@@ -5,6 +5,19 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
 
 ## [main]
 
+### In-stream host actions menu (hold Select)
+- Was: the only in-stream control was the exit combo; force-quitting a game, bringing Big Picture back or sleeping g1
+  needed the PC.
+- Now: holding Select (default 1 s, "Hold Select for the Stream Menu" in settings, Off to disable) shows a filling ring,
+  then opens a menu over the stream: Resume, Bring Back Big Picture, Close Window in Front, Force-Quit Game, Cancel
+  Sleep, Sleep Host, Disconnect. Host items follow `GameLinkFeatures`/`GameLinkActions` from `/serverinfo` and call the
+  host actions API (`GLHostActionsClient`, `HttpManager`); failures show in the menu. A lone Select press is held back
+  and sent as a 100 ms tap on release; Select with any other button goes through at once (`SelectHoldTracker`,
+  `ControllerSupport`). While open, controllers drive the menu and the host sees them released. Also opened by
+  Play/Pause on the Siri Remote and the left-edge swipe on iPhone (both used to disconnect).
+- Checked: iOS, tvOS and Mac Catalyst build; `GameLinkTests/run-tests.sh` passes; menu checked in the iPhone and
+  Apple TV simulators with sample host answers. Not yet checked with real controllers or against g1.
+
 ### Controller type chosen per controller
 - Was: the type reported to the host came only from detection, so a pad GameController could not identify was
   "unknown", and there was no way to make the host emulate a different controller.
