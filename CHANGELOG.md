@@ -5,6 +5,17 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
 
 ## [main]
 
+### Siri Remote navigates Steam in the stream
+- Was: on Apple TV the remote drove a host mouse, which g1 has disabled, so it did nothing in Big Picture.
+- Now: the remote is an Xbox pad for the host: swipe or ring press = d-pad (one step per swipe, finger at the edge
+  repeats), click = A, held click = Start, Menu/Back = B (no more double-press disconnect), Play/Pause tap = Xbox button
+  (Steam's menu), Play/Pause held = stream menu with the hold ring, like Select on a controller. Its pad is reported as
+  soon as the stream starts while no controller holds player 1, merges into player 1 otherwise, and is removed when a
+  controller connects (`RemoteNavTracker`, `RemoteNavInput`, `ControllerSupport updateRemoteButtons:`). "Siri Remote
+  as Controller" in settings, on by default. Needs the host's Xbox pad fix (gamelink-host `gamelink/xbox-pad-steam`).
+- Checked: tvOS, iOS and Mac Catalyst build; `GameLinkTests/run-tests.sh` passes; tried by the user on the Apple TV
+  against g1 (navigation, A/B, Steam menu, stream menu).
+
 ### Top Shelf on the Apple TV
 - Was: GameLink's top-row tile was a static image; starting a particular game meant opening Big Picture first.
 - Now: a Top Shelf extension (`GameLink TV Top Shelf`) shows the host's Steam games, the running game first: by default
