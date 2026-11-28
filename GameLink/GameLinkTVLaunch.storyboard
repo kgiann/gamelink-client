@@ -19,6 +19,10 @@
                             <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFill" image="LaunchBackground" translatesAutoresizingMaskIntoConstraints="NO" id="GLTV-LAUNCH-IMG">
                                 <rect key="frame" x="0.0" y="0.0" width="1920" height="1080"/>
                             </imageView>
+                            <view userInteractionEnabled="NO" contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="GLTV-LAUNCH-DIM">
+                                <rect key="frame" x="0.0" y="0.0" width="1920" height="1080"/>
+                                <color key="backgroundColor" red="0.0" green="0.0" blue="0.0" alpha="0.6" colorSpace="custom" customColorSpace="sRGB"/>
+                            </view>
                         </subviews>
                         <viewLayoutGuide key="safeArea" id="GLTV-LAUNCH-SAFE"/>
                         <color key="backgroundColor" red="0.0" green="0.0" blue="0.0" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
@@ -27,6 +31,10 @@
                             <constraint firstItem="GLTV-LAUNCH-IMG" firstAttribute="top" secondItem="GLTV-LAUNCH-VIEW" secondAttribute="top" id="GLTV-c2"/>
                             <constraint firstAttribute="bottom" secondItem="GLTV-LAUNCH-IMG" secondAttribute="bottom" id="GLTV-c3"/>
                             <constraint firstAttribute="trailing" secondItem="GLTV-LAUNCH-IMG" secondAttribute="trailing" id="GLTV-c4"/>
+                            <constraint firstItem="GLTV-LAUNCH-DIM" firstAttribute="leading" secondItem="GLTV-LAUNCH-VIEW" secondAttribute="leading" id="GLTV-c5"/>
+                            <constraint firstItem="GLTV-LAUNCH-DIM" firstAttribute="top" secondItem="GLTV-LAUNCH-VIEW" secondAttribute="top" id="GLTV-c6"/>
+                            <constraint firstAttribute="bottom" secondItem="GLTV-LAUNCH-DIM" secondAttribute="bottom" id="GLTV-c7"/>
+                            <constraint firstAttribute="trailing" secondItem="GLTV-LAUNCH-DIM" secondAttribute="trailing" id="GLTV-c8"/>
                         </constraints>
                     </view>
                 </viewController>

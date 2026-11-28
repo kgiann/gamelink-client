@@ -5,6 +5,7 @@
 
 #import "GLControllerRemapViewController.h"
 #import "GLControllerNavigator.h"
+#import "GLStyle.h"
 #import "ControllerButtonRemap.h"
 #include "Limelight.h"
 
@@ -65,6 +66,32 @@
     }
     [self.navigationController popViewControllerAnimated:YES];
 }
+
+
+#if TARGET_OS_TV
+// GameLink's look over the Settings backdrop (see GLStyle).
+- (void)tableView:(UITableView*)tableView willDisplayCell:(UITableViewCell*)cell forRowAtIndexPath:(NSIndexPath*)indexPath {
+    GLStyleCell(cell);
+}
+
+- (void)tableView:(UITableView*)tableView willDisplayHeaderView:(UIView*)view forSection:(NSInteger)section {
+    GLStyleHeaderFooter(view, YES);
+}
+
+- (void)tableView:(UITableView*)tableView didUpdateFocusInContext:(UITableViewFocusUpdateContext*)context withAnimationCoordinator:(UIFocusAnimationCoordinator*)coordinator {
+    GLStyleTableFocusChange(context);
+}
+
+- (void)tableView:(UITableView*)tableView willDisplayFooterView:(UIView*)view forSection:(NSInteger)section {
+    GLStyleHeaderFooter(view, NO);
+}
+
+- (void)viewWillLayoutSubviews {
+    [super viewWillLayoutSubviews];
+    GLStyleTableView(self.tableView);
+    self.view.backgroundColor = UIColor.clearColor;
+}
+#endif
 
 @end
 
@@ -129,6 +156,32 @@
     }
     [self.navigationController popViewControllerAnimated:YES];
 }
+
+
+#if TARGET_OS_TV
+// GameLink's look over the Settings backdrop (see GLStyle).
+- (void)tableView:(UITableView*)tableView willDisplayCell:(UITableViewCell*)cell forRowAtIndexPath:(NSIndexPath*)indexPath {
+    GLStyleCell(cell);
+}
+
+- (void)tableView:(UITableView*)tableView willDisplayHeaderView:(UIView*)view forSection:(NSInteger)section {
+    GLStyleHeaderFooter(view, YES);
+}
+
+- (void)tableView:(UITableView*)tableView didUpdateFocusInContext:(UITableViewFocusUpdateContext*)context withAnimationCoordinator:(UIFocusAnimationCoordinator*)coordinator {
+    GLStyleTableFocusChange(context);
+}
+
+- (void)tableView:(UITableView*)tableView willDisplayFooterView:(UIView*)view forSection:(NSInteger)section {
+    GLStyleHeaderFooter(view, NO);
+}
+
+- (void)viewWillLayoutSubviews {
+    [super viewWillLayoutSubviews];
+    GLStyleTableView(self.tableView);
+    self.view.backgroundColor = UIColor.clearColor;
+}
+#endif
 
 @end
 
@@ -299,16 +352,12 @@
     _captureLabel.numberOfLines = 0;
     _captureLabel.textAlignment = NSTextAlignmentCenter;
     _captureLabel.textColor = [UIColor whiteColor];
-    _captureLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightSemibold];
+    _captureLabel.font = GLFontTitle();
     _captureLabel.translatesAutoresizingMaskIntoConstraints = NO;
     _captureLabel.text = [NSString stringWithFormat:@"Press the physical button for\n\"%@\"", outputName];
     [_captureOverlay addSubview:_captureLabel];
 
-    UIButton* cancelButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [cancelButton setTitle:@"Cancel" forState:UIControlStateNormal];
-    [cancelButton setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    cancelButton.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightRegular];
-    cancelButton.translatesAutoresizingMaskIntoConstraints = NO;
+    UIButton* cancelButton = [GLButton pillWithTitle:@"Cancel" symbol:nil];
     [cancelButton addTarget:self action:@selector(captureCancelTapped) forControlEvents:UIControlEventPrimaryActionTriggered];
     [_captureOverlay addSubview:cancelButton];
 
@@ -320,7 +369,7 @@
         [_captureLabel.leadingAnchor constraintGreaterThanOrEqualToAnchor:_captureOverlay.leadingAnchor constant:20],
         [_captureLabel.trailingAnchor constraintLessThanOrEqualToAnchor:_captureOverlay.trailingAnchor constant:-20],
 
-        [cancelButton.topAnchor constraintEqualToAnchor:_captureLabel.bottomAnchor constant:24],
+        [cancelButton.topAnchor constraintEqualToAnchor:_captureLabel.bottomAnchor constant:(GLStyleIsTV() ? 48 : 24)],
         [cancelButton.centerXAnchor constraintEqualToAnchor:_captureOverlay.centerXAnchor],
     ]];
 }
@@ -503,6 +552,32 @@
     };
     [self.navigationController pushViewController:picker animated:YES];
 }
+
+
+#if TARGET_OS_TV
+// GameLink's look over the Settings backdrop (see GLStyle).
+- (void)tableView:(UITableView*)tableView willDisplayCell:(UITableViewCell*)cell forRowAtIndexPath:(NSIndexPath*)indexPath {
+    GLStyleCell(cell);
+}
+
+- (void)tableView:(UITableView*)tableView willDisplayHeaderView:(UIView*)view forSection:(NSInteger)section {
+    GLStyleHeaderFooter(view, YES);
+}
+
+- (void)tableView:(UITableView*)tableView didUpdateFocusInContext:(UITableViewFocusUpdateContext*)context withAnimationCoordinator:(UIFocusAnimationCoordinator*)coordinator {
+    GLStyleTableFocusChange(context);
+}
+
+- (void)tableView:(UITableView*)tableView willDisplayFooterView:(UIView*)view forSection:(NSInteger)section {
+    GLStyleHeaderFooter(view, NO);
+}
+
+- (void)viewWillLayoutSubviews {
+    [super viewWillLayoutSubviews];
+    GLStyleTableView(self.tableView);
+    self.view.backgroundColor = UIColor.clearColor;
+}
+#endif
 
 @end
 

@@ -6,6 +6,7 @@
 #import "GLConnectionSettingsViewController.h"
 #import "GLControllerListViewController.h"
 #import "GLStreamMenuOverlay.h"
+#import "GLStyle.h"
 #if TARGET_OS_TV
 #import "GLTopShelfBridge.h"
 #endif
@@ -54,7 +55,83 @@ static const int bitratePresets[] = {
 };
 #endif
 
-@interface GLConnectionSettingsViewController () <UITextFieldDelegate>
+#if TARGET_OS_TV
+// tvOS lists each setting as a row with its value; a setting with more than
+// On/Off opens this list of choices (checkmark on the current one).
+@interface GLSettingChoiceViewController : UITableViewController
+- (instancetype)initWithTitle:(NSString*)title choices:(NSArray<NSString*>*)choices selected:(NSInteger)selected onPick:(void (^)(NSInteger index))onPick;
+@end
+
+@implementation GLSettingChoiceViewController {
+    NSArray<NSString*>* _choices;
+    NSInteger _selected;
+    void (^_onPick)(NSInteger);
+}
+
+- (instancetype)initWithTitle:(NSString*)title choices:(NSArray<NSString*>*)choices selected:(NSInteger)selected onPick:(void (^)(NSInteger))onPick {
+    self = [super initWithStyle:UITableViewStyleGrouped];
+    if (self) {
+        self.title = title;
+        _choices = [choices copy];
+        _selected = selected;
+        _onPick = [onPick copy];
+    }
+    return self;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    GLStyleTableView(self.tableView);
+    self.view.backgroundColor = UIColor.clearColor;
+}
+
+- (NSInteger)tableView:(UITableView*)tableView numberOfRowsInSection:(NSInteger)section {
+    return _choices.count;
+}
+
+- (UITableViewCell*)tableView:(UITableView*)tableView cellForRowAtIndexPath:(NSIndexPath*)indexPath {
+    UITableViewCell* cell = [tableView dequeueReusableCellWithIdentifier:@"choice"] ?:
+        [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"choice"];
+    cell.textLabel.text = _choices[indexPath.row];
+    cell.accessoryType = indexPath.row == _selected ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
+    GLStyleCell(cell);
+    return cell;
+}
+
+- (void)tableView:(UITableView*)tableView didUpdateFocusInContext:(UITableViewFocusUpdateContext*)context withAnimationCoordinator:(UIFocusAnimationCoordinator*)coordinator {
+    GLStyleTableFocusChange(context);
+}
+
+- (NSIndexPath*)indexPathForPreferredFocusedViewInTableView:(UITableView*)tableView {
+    return [NSIndexPath indexPathForRow:MAX(0, _selected) inSection:0];
+}
+
+- (void)tableView:(UITableView*)tableView didSelectRowAtIndexPath:(NSIndexPath*)indexPath {
+    if (_onPick) {
+        _onPick(indexPath.row);
+    }
+    [self.navigationController popViewControllerAnimated:YES];
+}
+
+@end
+
+// The host and app fields open the tvOS keyboard from their rows; the fields
+// themselves stay out of the focus engine.
+@interface GLKeyboardField : UITextField
+@end
+
+@implementation GLKeyboardField
+- (BOOL)canBecomeFocused {
+    return NO;
+}
+@end
+#endif
+
+@interface GLConnectionSettingsViewController () <UITextFieldDelegate
+#if TARGET_OS_TV
+    , UITableViewDataSource, UITableViewDelegate
+#endif
+>
 @end
 
 @implementation GLConnectionSettingsViewController {
@@ -91,6 +168,12 @@ static const int bitratePresets[] = {
 
     UIScrollView* _scrollView;
     UIActivityIndicatorView* _loadingSpinner;
+#if TARGET_OS_TV
+    // The settings list: sections of @{ @"title": NSString, @"rows": @[ @{ @"title", @"control" } ] },
+    // where control is a UISegmentedControl or a UITextField.
+    UITableView* _tableView;
+    NSArray<NSDictionary*>* _sections;
+#endif
 
     // Layout metrics (set in buildUI)
     CGFloat _margin, _contentWidth, _fieldHeight, _labelHeight, _segHeight, _spacing, _y;
@@ -128,6 +211,10 @@ static const int bitratePresets[] = {
 #pragma mark - UI Construction
 
 - (void)buildUI {
+#if TARGET_OS_TV
+    [self buildTVList];
+    return;
+#endif
     _scrollView = [[UIScrollView alloc] init];
     _scrollView.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:_scrollView];
@@ -291,13 +378,191 @@ static const int bitratePresets[] = {
 }
 
 - (UITextField*)makeTextField:(NSString*)placeholder {
+#if TARGET_OS_TV
+    UITextField* field = [[GLKeyboardField alloc] init];
+#else
     UITextField* field = [[UITextField alloc] init];
+#endif
     field.placeholder = placeholder;
     field.keyboardAppearance = UIKeyboardAppearanceDark;
     field.borderStyle = UITextBorderStyleRoundedRect;
     field.delegate = self;
     return field;
 }
+
+#if TARGET_OS_TV
+#pragma mark - tvOS list
+
+// The same controls as on iOS hold the values (populate and save use them);
+// on tvOS they are not shown, the list rows show and change them.
+- (void)buildTVList {
+    _hostField = [self makeTextField:@"e.g. 192.168.1.100"];
+    _hostField.keyboardType = UIKeyboardTypeURL;
+    _hostField.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    _hostField.autocorrectionType = UITextAutocorrectionTypeNo;
+    _hostField.returnKeyType = UIReturnKeyNext;
+    _appNameField = [self makeTextField:@"e.g. Desktop or Steam"];
+    for (UITextField* field in @[ _hostField, _appNameField ]) {
+        field.frame = CGRectMake(-2000, 0, 10, 10); // off screen; only its keyboard shows
+        [self.view addSubview:field];
+    }
+
+    NSMutableArray* resSegments = [NSMutableArray arrayWithObjects:@"720p", @"1080p", nil];
+    if (VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC)) {
+        [resSegments addObject:@"4K"];
+    }
+    _resolutionSelector = [self makeSelector:resSegments];
+    NSMutableArray* fpsSegments = [NSMutableArray arrayWithObjects:@"30 FPS", @"60 FPS", nil];
+    if ([UIScreen mainScreen].maximumFramesPerSecond > 62) {
+        [fpsSegments addObject:@"120 FPS"];
+    }
+    _framerateSelector = [self makeSelector:fpsSegments];
+    [_framerateSelector addTarget:self action:@selector(updateBitrate) forControlEvents:UIControlEventValueChanged];
+    NSMutableArray* presetTitles = [NSMutableArray array];
+    for (int i = 0; i < (int)(sizeof(bitratePresets) / sizeof(*bitratePresets)); i++) {
+        [presetTitles addObject:[NSString stringWithFormat:@"%d Mbps", bitratePresets[i] / 1000]];
+    }
+    _bitratePresets = [self makeSelector:presetTitles];
+    [_bitratePresets addTarget:self action:@selector(bitratePresetChanged) forControlEvents:UIControlEventValueChanged];
+    _codecSelector = [self makeSelector:@[@"Auto", @"H.264", @"HEVC", @"AV1"]];
+    _hdrToggle = [self makeSelector:@[@"Off", @"On"]];
+    _framePacingToggle = [self makeSelector:@[@"Off", @"On"]];
+    _audioSelector = [self makeSelector:@[@"Stereo", @"5.1", @"7.1"]];
+    _audioOnPCToggle = [self makeSelector:@[@"Off", @"On"]];
+    _multiControllerToggle = [self makeSelector:@[@"Off", @"On"]];
+    _swapABXYToggle = [self makeSelector:@[@"Off", @"On"]];
+    _remoteAsControllerToggle = [self makeSelector:@[@"Off", @"On"]];
+    _menuHoldSelector = [self makeSelector:@[@"Off", @"0.5 s", @"1 s", @"1.5 s", @"2 s"]];
+    _optimizeToggle = [self makeSelector:@[@"Off", @"On"]];
+    _statsToggle = [self makeSelector:@[@"Off", @"On"]];
+    _topShelfSelector = [self makeSelector:@[@"Carousel", @"Posters"]];
+
+    NSDictionary* (^row)(NSString*, id) = ^(NSString* title, id control) {
+        return @{ @"title": title, @"control": control };
+    };
+    _sections = @[
+        @{ @"title": @"Host", @"rows": @[ row(@"Host Address", _hostField), row(@"App Name", _appNameField) ] },
+        @{ @"title": @"Video", @"rows": @[ row(@"Resolution", _resolutionSelector), row(@"Frame Rate", _framerateSelector),
+                                           row(@"Bitrate", _bitratePresets), row(@"Video Codec", _codecSelector),
+                                           row(@"HDR", _hdrToggle), row(@"Frame Pacing", _framePacingToggle) ] },
+        @{ @"title": @"Audio", @"rows": @[ row(@"Audio", _audioSelector), row(@"Play Audio on Host PC", _audioOnPCToggle) ] },
+        @{ @"title": @"Controllers", @"rows": @[ row(@"Multiple Controllers", _multiControllerToggle),
+                                                 row(@"Swap A/B and X/Y Buttons", _swapABXYToggle),
+                                                 row(@"Siri Remote as Controller", _remoteAsControllerToggle),
+                                                 row(@"Hold Select for the Stream Menu", _menuHoldSelector) ] },
+        @{ @"title": @"Stream", @"rows": @[ row(@"Optimize Game Settings", _optimizeToggle), row(@"Stats Overlay", _statsToggle) ] },
+        @{ @"title": @"Top Shelf", @"rows": @[ row(@"Top Shelf", _topShelfSelector) ] },
+    ];
+
+    _tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStyleGrouped];
+    _tableView.translatesAutoresizingMaskIntoConstraints = NO;
+    _tableView.dataSource = self;
+    _tableView.delegate = self;
+    _tableView.remembersLastFocusedIndexPath = YES;
+    GLStyleTableView(_tableView);
+    [self.view addSubview:_tableView];
+    NSLayoutConstraint* width = [_tableView.widthAnchor constraintEqualToConstant:1300];
+    width.priority = UILayoutPriorityDefaultHigh;
+    [NSLayoutConstraint activateConstraints:@[
+        [_tableView.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+        [_tableView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+        [_tableView.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+        [_tableView.widthAnchor constraintLessThanOrEqualToAnchor:self.view.safeAreaLayoutGuide.widthAnchor],
+        width,
+    ]];
+}
+
+- (UISegmentedControl*)makeSelector:(NSArray<NSString*>*)items {
+    return [[UISegmentedControl alloc] initWithItems:items];
+}
+
+- (BOOL)isToggle:(UISegmentedControl*)control {
+    return control.numberOfSegments == 2 && [[control titleForSegmentAtIndex:0] isEqualToString:@"Off"];
+}
+
+- (NSString*)valueForControl:(id)control {
+    if ([control isKindOfClass:UITextField.class]) {
+        NSString* text = ((UITextField*)control).text;
+        return text.length > 0 ? text : @"Not Set";
+    }
+    if (control == _bitratePresets) {
+        return [NSString stringWithFormat:@"%g Mbps", _bitrate / 1000.0];
+    }
+    UISegmentedControl* selector = control;
+    return selector.selectedSegmentIndex >= 0 ? [selector titleForSegmentAtIndex:selector.selectedSegmentIndex] : @"";
+}
+
+- (NSInteger)numberOfSectionsInTableView:(UITableView*)tableView {
+    return _sections.count;
+}
+
+- (NSInteger)tableView:(UITableView*)tableView numberOfRowsInSection:(NSInteger)section {
+    return [_sections[section][@"rows"] count];
+}
+
+- (NSString*)tableView:(UITableView*)tableView titleForHeaderInSection:(NSInteger)section {
+    return _sections[section][@"title"];
+}
+
+- (void)tableView:(UITableView*)tableView willDisplayHeaderView:(UIView*)view forSection:(NSInteger)section {
+    GLStyleHeaderFooter(view, YES);
+}
+
+- (void)tableView:(UITableView*)tableView didUpdateFocusInContext:(UITableViewFocusUpdateContext*)context withAnimationCoordinator:(UIFocusAnimationCoordinator*)coordinator {
+    GLStyleTableFocusChange(context);
+}
+
+- (UITableViewCell*)tableView:(UITableView*)tableView cellForRowAtIndexPath:(NSIndexPath*)indexPath {
+    NSDictionary* row = _sections[indexPath.section][@"rows"][indexPath.row];
+    UITableViewCell* cell = [tableView dequeueReusableCellWithIdentifier:@"setting"] ?:
+        [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:@"setting"];
+    id control = row[@"control"];
+    cell.textLabel.text = row[@"title"];
+    cell.detailTextLabel.text = [self valueForControl:control];
+    BOOL opensList = [control isKindOfClass:UISegmentedControl.class] && ![self isToggle:control];
+    cell.accessoryType = opensList ? UITableViewCellAccessoryDisclosureIndicator : UITableViewCellAccessoryNone;
+    cell.textLabel.textColor = GLColorText();
+    cell.detailTextLabel.textColor = GLColorSecondaryText();
+    GLStyleCell(cell);
+    return cell;
+}
+
+- (void)tableView:(UITableView*)tableView didSelectRowAtIndexPath:(NSIndexPath*)indexPath {
+    NSDictionary* row = _sections[indexPath.section][@"rows"][indexPath.row];
+    id control = row[@"control"];
+    if ([control isKindOfClass:UITextField.class]) {
+        [(UITextField*)control becomeFirstResponder];
+        return;
+    }
+    UISegmentedControl* selector = control;
+    if ([self isToggle:selector]) {
+        selector.selectedSegmentIndex = selector.selectedSegmentIndex == 1 ? 0 : 1;
+        [selector sendActionsForControlEvents:UIControlEventValueChanged];
+        [_tableView reloadData];
+        return;
+    }
+    NSMutableArray* choices = [NSMutableArray array];
+    for (NSUInteger i = 0; i < selector.numberOfSegments; i++) {
+        [choices addObject:[selector titleForSegmentAtIndex:i]];
+    }
+    __weak GLConnectionSettingsViewController* weakSelf = self;
+    GLSettingChoiceViewController* picker =
+        [[GLSettingChoiceViewController alloc] initWithTitle:row[@"title"] choices:choices selected:selector.selectedSegmentIndex onPick:^(NSInteger index) {
+            selector.selectedSegmentIndex = index;
+            [selector sendActionsForControlEvents:UIControlEventValueChanged];
+            [weakSelf reloadList];
+        }];
+    [self.navigationController pushViewController:picker animated:YES];
+}
+
+- (void)reloadList {
+    [_tableView reloadData];
+}
+
+- (void)textFieldDidEndEditing:(UITextField*)textField {
+    [_tableView reloadData];
+}
+#endif
 
 #pragma mark - Load
 

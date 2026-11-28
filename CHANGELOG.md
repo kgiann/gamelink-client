@@ -5,6 +5,21 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
 
 ## [main]
 
+### Apple TV screens restyled
+- Was: the first screen used oversized hand-picked text (76 pt state) over bright art, and its gear sat in the
+  navigation bar with tvOS's rounded-rectangle bezel; Settings was a column of squashed full-width segmented
+  controls that changed values while scrolling sideways; focused rows on the remap screen hid their values; each
+  screen had its own background.
+- Now: one place for fonts (tvOS text styles), colours, spacing and controls (`GameLink/GLStyle`). First screen:
+  darkened art, GAMELINK label, Title 2 state, Connect capsule beside a round Settings button (white circle when
+  focused), a Settings capsule while host or app is missing, "Press" instead of "Tap". Pairing shows the PIN large
+  in GameLink's panel. Settings is a tvOS list grouped as Host, Video, Audio, Controllers, Stream, Top Shelf: a press
+  flips On/Off or opens a checklist; same settings and storage. Settings and controller screens share a blurred
+  art background; the stream menu and the "Starting X" cover use the shared styles. iOS and Mac keep their layouts
+  (they share the tab names General/Controllers and the stream menu's text styles).
+- Checked: Apple TV 4K simulator at 4K and 1080p (every screen through a temporary harness); iOS and Mac Catalyst
+  builds.
+
 ### Siri Remote's A and B follow player 1's controller
 - Was: with a controller reported as Nintendo holding player 1 (the 8BitDo), the remote's buttons merge into that
   controller's host pad, a Switch Pro. g1 has `gamelink_pad_swap_face_buttons = enabled`, so the host swapped the

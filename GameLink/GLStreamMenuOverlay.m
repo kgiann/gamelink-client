@@ -4,6 +4,7 @@
 //
 
 #import "GLStreamMenuOverlay.h"
+#import "GLStyle.h"
 #import "GLHostActionsClient.h"
 #import "StreamConfiguration.h"
 
@@ -40,21 +41,8 @@ typedef NS_ENUM(NSInteger, GLMenuItem) {
     GLMenuItemBack,     // "Cancel" in a confirmation
 };
 
-static BOOL GLIsTV(void) {
-    return UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomTV;
-}
-
-static UIFont* GLFont(CGFloat tvSize, CGFloat size, UIFontWeight weight) {
-    return [UIFont systemFontOfSize:(GLIsTV() ? tvSize : size) weight:weight];
-}
-
-static UIColor* GLWarningColor(void) {
-    return [UIColor colorWithRed:1.0 green:0.62 blue:0.32 alpha:1.0];
-}
-
-static UIColor* GLDestructiveColor(void) {
-    return [UIColor colorWithRed:1.0 green:0.42 blue:0.40 alpha:1.0];
-}
+// Fonts, colours and the row come from GLStyle (shared with the other screens).
+#define GLIsTV GLStyleIsTV
 
 #pragma mark - Banner
 
@@ -131,7 +119,7 @@ static UIColor* GLDestructiveColor(void) {
         _label = [[UILabel alloc] init];
         _label.text = @"Keep holding for the menu";
         _label.textColor = UIColor.whiteColor;
-        _label.font = GLFont(26, 15, UIFontWeightMedium);
+        _label.font = GLFontRowDetail();
         [self addSubview:_label];
     }
     return self;
@@ -205,108 +193,12 @@ static UIColor* GLDestructiveColor(void) {
 
 #pragma mark - Menu row
 
-@interface GLMenuRow : UIButton
+// A menu row: GLStyle's row plus the item it stands for.
+@interface GLMenuRow : GLRowButton
 @property (nonatomic) GLMenuItem item;
-@property (nonatomic) BOOL destructive;
-@property (nonatomic) BOOL selectedRow;  // controller/keyboard selection (iOS, Mac)
-@property (nonatomic, copy) void (^onFocus)(GLMenuRow* row);
-- (void)setTitle:(NSString*)title detail:(nullable NSString*)detail;
 @end
 
-@implementation GLMenuRow {
-    UILabel* _titleText;
-    UILabel* _detailText;
-    UIStackView* _labels;
-}
-
-- (instancetype)initWithFrame:(CGRect)frame {
-    self = [super initWithFrame:frame];
-    if (self) {
-        self.layer.cornerRadius = GLIsTV() ? 16 : 10;
-        self.clipsToBounds = YES;
-
-        _titleText = [[UILabel alloc] init];
-        _titleText.font = GLFont(30, 17, UIFontWeightSemibold);
-        _detailText = [[UILabel alloc] init];
-        _detailText.font = GLFont(22, 13, UIFontWeightRegular);
-        _detailText.numberOfLines = 1;
-        _detailText.lineBreakMode = NSLineBreakByTruncatingMiddle;
-
-        _labels = [[UIStackView alloc] initWithArrangedSubviews:@[_titleText, _detailText]];
-        _labels.axis = UILayoutConstraintAxisVertical;
-        _labels.spacing = GLIsTV() ? 2 : 1;
-        _labels.userInteractionEnabled = NO;
-        _labels.translatesAutoresizingMaskIntoConstraints = NO;
-        [self addSubview:_labels];
-
-        CGFloat inset = GLIsTV() ? 28 : 16;
-        CGFloat vertical = GLIsTV() ? 14 : 9;
-        [NSLayoutConstraint activateConstraints:@[
-            [_labels.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:inset],
-            [_labels.trailingAnchor constraintLessThanOrEqualToAnchor:self.trailingAnchor constant:-inset],
-            [_labels.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
-            [_labels.topAnchor constraintGreaterThanOrEqualToAnchor:self.topAnchor constant:vertical],
-            [self.heightAnchor constraintGreaterThanOrEqualToConstant:(GLIsTV() ? 80 : 46)],
-        ]];
-        [self refreshAppearance];
-    }
-    return self;
-}
-
-- (void)setTitle:(NSString*)title detail:(NSString*)detail {
-    _titleText.text = title;
-    _detailText.text = detail;
-    _detailText.hidden = detail.length == 0;
-    self.accessibilityLabel = title;
-    self.accessibilityHint = detail;
-}
-
-- (void)setSelectedRow:(BOOL)selectedRow {
-    _selectedRow = selectedRow;
-    [self refreshAppearance];
-}
-
-- (void)setDestructive:(BOOL)destructive {
-    _destructive = destructive;
-    [self refreshAppearance];
-}
-
-- (void)setHighlighted:(BOOL)highlighted {
-    [super setHighlighted:highlighted];
-    [self refreshAppearance];
-}
-
-- (void)setEnabled:(BOOL)enabled {
-    [super setEnabled:enabled];
-    [self refreshAppearance];
-}
-
-- (void)didUpdateFocusInContext:(UIFocusUpdateContext*)context withAnimationCoordinator:(UIFocusAnimationCoordinator*)coordinator {
-    [super didUpdateFocusInContext:context withAnimationCoordinator:coordinator];
-    [coordinator addCoordinatedAnimations:^{
-        [self refreshAppearance];
-        self.transform = self.isFocused ? CGAffineTransformMakeScale(1.03, 1.03) : CGAffineTransformIdentity;
-    } completion:nil];
-    if (self.isFocused && self.onFocus) {
-        self.onFocus(self);
-    }
-}
-
-// GameLink's selection look: white with black text, like the focused rows of
-// the settings screens.
-- (void)refreshAppearance {
-    BOOL lit = self.enabled && (self.selectedRow || self.isFocused || self.isHighlighted);
-    self.backgroundColor = lit ? UIColor.whiteColor : [UIColor colorWithWhite:1 alpha:0.08];
-    if (self.destructive) {
-        _titleText.textColor = lit ? [UIColor colorWithRed:0.80 green:0.12 blue:0.10 alpha:1] : GLDestructiveColor();
-    }
-    else {
-        _titleText.textColor = lit ? UIColor.blackColor : UIColor.whiteColor;
-    }
-    _detailText.textColor = lit ? [UIColor colorWithWhite:0.25 alpha:1] : [UIColor colorWithWhite:1 alpha:0.6];
-    self.alpha = self.enabled ? 1.0 : 0.4;
-}
-
+@implementation GLMenuRow
 @end
 
 // One row of the menu as render wants it.
@@ -592,19 +484,19 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
     UIImageView* poster = [[UIImageView alloc] initWithImage:art];
     poster.contentMode = UIViewContentModeScaleAspectFill;
     poster.clipsToBounds = YES;
-    poster.layer.cornerRadius = GLIsTV() ? 16 : 10;
+    poster.layer.cornerRadius = GLMetricRowRadius();
     poster.hidden = art == nil;
 
     UILabel* title = [[UILabel alloc] init];
     title.text = [NSString stringWithFormat:@"Starting %@", name];
     title.textColor = UIColor.whiteColor;
-    title.font = GLFont(48, 24, UIFontWeightBold);
+    title.font = GLFontHero();
     title.textAlignment = NSTextAlignmentCenter;
     title.numberOfLines = 2;
 
     UILabel* detail = [[UILabel alloc] init];
-    detail.textColor = [UIColor colorWithWhite:0.7 alpha:1];
-    detail.font = GLFont(30, 15, UIFontWeightRegular);
+    detail.textColor = GLColorSecondaryText();
+    detail.font = GLFontBody();
     detail.textAlignment = NSTextAlignmentCenter;
     detail.text = @" ";
 
@@ -617,6 +509,11 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
     stack.alignment = UIStackViewAlignmentCenter;
     stack.spacing = GLIsTV() ? 36 : 16;
     stack.translatesAutoresizingMaskIntoConstraints = NO;
+    // The launch art, darkened, behind the poster and text (opaque, like black:
+    // nothing of the host's desktop may show through).
+    GLBackdropView* backdrop = [[GLBackdropView alloc] initWithStyle:GLBackdropStyleDimmed];
+    backdrop.translatesAutoresizingMaskIntoConstraints = NO;
+    [cover addSubview:backdrop];
     [cover addSubview:stack];
     [host addSubview:cover];
 
@@ -626,6 +523,10 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
         [cover.bottomAnchor constraintEqualToAnchor:host.bottomAnchor],
         [cover.leadingAnchor constraintEqualToAnchor:host.leadingAnchor],
         [cover.trailingAnchor constraintEqualToAnchor:host.trailingAnchor],
+        [backdrop.topAnchor constraintEqualToAnchor:cover.topAnchor],
+        [backdrop.bottomAnchor constraintEqualToAnchor:cover.bottomAnchor],
+        [backdrop.leadingAnchor constraintEqualToAnchor:cover.leadingAnchor],
+        [backdrop.trailingAnchor constraintEqualToAnchor:cover.trailingAnchor],
         [stack.centerXAnchor constraintEqualToAnchor:cover.centerXAnchor],
         [stack.centerYAnchor constraintEqualToAnchor:cover.centerYAnchor],
         [stack.widthAnchor constraintLessThanOrEqualToAnchor:cover.widthAnchor multiplier:0.8],
@@ -681,7 +582,7 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
         _bannerLabel.numberOfLines = 2;
         _bannerLabel.textAlignment = NSTextAlignmentCenter;
         _bannerLabel.textColor = UIColor.whiteColor;
-        _bannerLabel.font = GLFont(30, 15, UIFontWeightSemibold);
+        _bannerLabel.font = GLFontRowTitle();
         _bannerLabel.layer.cornerRadius = GLIsTV() ? 18 : 10;
         _bannerLabel.layer.masksToBounds = YES;
         _bannerLabel.translatesAutoresizingMaskIntoConstraints = NO;
@@ -694,7 +595,7 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
     }
     [host bringSubviewToFront:_bannerLabel];
     _bannerLabel.text = text;
-    _bannerLabel.backgroundColor = error ? [GLDestructiveColor() colorWithAlphaComponent:0.9] : [UIColor colorWithWhite:0.1 alpha:0.85];
+    _bannerLabel.backgroundColor = error ? [GLColorDestructive() colorWithAlphaComponent:0.9] : [UIColor colorWithWhite:0.1 alpha:0.85];
     _bannerLabel.alpha = 1;
     NSUInteger generation = ++_bannerGeneration;
     if (!sticky) {
@@ -1117,7 +1018,7 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
     _panel = [[GLMenuPanel alloc] init];
     _panel.overlay = self;
     _panel.translatesAutoresizingMaskIntoConstraints = NO;
-    _panel.layer.cornerRadius = tv ? 32 : 20;
+    _panel.layer.cornerRadius = GLMetricPanelRadius();
     _panel.clipsToBounds = YES;
     [_backdrop addSubview:_panel];
 
@@ -1127,11 +1028,11 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
 
     _brandLabel = [[UILabel alloc] init];
     _brandLabel.text = @"GAMELINK";
-    _brandLabel.font = GLFont(22, 12, UIFontWeightSemibold);
-    _brandLabel.textColor = [UIColor colorWithWhite:1 alpha:0.55];
+    _brandLabel.font = GLFontEyebrow();
+    _brandLabel.textColor = GLColorTertiaryText();
 
     _titleLabel = [[UILabel alloc] init];
-    _titleLabel.font = GLFont(40, 22, UIFontWeightBold);
+    _titleLabel.font = GLFontTitle();
     _titleLabel.textColor = UIColor.whiteColor;
     _titleLabel.numberOfLines = 2;
 
@@ -1140,7 +1041,7 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
     _spinner.hidesWhenStopped = YES;
 
     _statusLabel = [[UILabel alloc] init];
-    _statusLabel.font = GLFont(26, 14, UIFontWeightRegular);
+    _statusLabel.font = GLStyleFont(UIFontTextStyleCaption1, UIFontWeightRegular);
     _statusLabel.numberOfLines = 3;
 
     UIStackView* statusRow = [[UIStackView alloc] initWithArrangedSubviews:@[_spinner, _statusLabel]];
@@ -1334,7 +1235,7 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
     BOOL warning = NO;
     NSString* status = [self statusTextIsWarning:&warning];
     _statusLabel.text = status;
-    _statusLabel.textColor = warning ? GLWarningColor() : [UIColor colorWithWhite:1 alpha:0.7];
+    _statusLabel.textColor = warning ? GLColorWarning() : GLColorSecondaryText();
     _statusLabel.superview.hidden = status.length == 0;
     if (_busy || (_loadingCaps && _caps == nil)) {
         [_spinner startAnimating];
@@ -1359,10 +1260,10 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
             GLMenuRow* row = [[GLMenuRow alloc] init];
             row.item = spec.item;
             [row addTarget:self action:@selector(rowTapped:) forControlEvents:UIControlEventPrimaryActionTriggered];
-            row.onFocus = ^(GLMenuRow* focused) {
+            row.onFocus = ^(GLRowButton* focused) {
                 GLStreamMenuOverlay* strongSelf = weakSelf;
                 if (strongSelf != nil) {
-                    strongSelf->_selected = focused.item;
+                    strongSelf->_selected = ((GLMenuRow*)focused).item;
                 }
             };
             [_rowStack addArrangedSubview:row];

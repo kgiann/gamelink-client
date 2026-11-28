@@ -1,6 +1,7 @@
 #import "GLSettingsViewController.h"
 #import "GLConnectionSettingsViewController.h"
 #import "GLControllerListViewController.h"
+#import "GLStyle.h"
 
 @implementation GLSettingsViewController {
     GLConnectionSettingsViewController *_connectionVC;
@@ -12,7 +13,7 @@
     [super viewDidLoad];
 
 #if TARGET_OS_TV
-    self.view.backgroundColor = [UIColor blackColor];
+    self.view.backgroundColor = [UIColor clearColor];
 #else
     self.view.backgroundColor = [UIColor systemBackgroundColor];
 #endif
@@ -27,18 +28,34 @@
                              action:@selector(done)];
 #endif
 
-    // First tab: Connection
+    // First tab: the streaming settings
     _connectionVC = [[GLConnectionSettingsViewController alloc] init];
-    _connectionVC.title = @"Connection";
+    _connectionVC.title = @"General";
     self.navigationController.tabBarItem = [[UITabBarItem alloc] initWithTitle:_connectionVC.title image:[UIImage systemImageNamed:@"gearshape"] selectedImage:[UIImage systemImageNamed:@"gearshape.fill"]];
 
-    // Second tab: Button Mapping
+    // Second tab: per-controller button mapping (the list titles itself "Controllers")
     _mappingVC = [[GLControllerListViewController alloc] init];
-    _mappingVC.title = @"Button Mapping";
+    _mappingVC.title = @"Controllers";
     self.navigationController.tabBarItem = [[UITabBarItem alloc] initWithTitle:_mappingVC.title image:[UIImage systemImageNamed:@"gamecontroller"] selectedImage:[UIImage systemImageNamed:@"gamecontroller.fill"]];
 
     self.viewControllers = @[ _connectionVC, _mappingVC ];
 }
+
+#if TARGET_OS_TV
+// One background for every Settings screen: the launch art, blurred and dark,
+// behind the navigation controller so pushed screens show it too. Added here,
+// not in viewDidLoad: a tab bar controller loads its view before it is put in
+// the navigation controller.
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    UIView* container = self.navigationController.view;
+    if (container != nil && ![container.subviews.firstObject isKindOfClass:GLBackdropView.class]) {
+        GLBackdropView* backdrop = [[GLBackdropView alloc] initWithStyle:GLBackdropStyleBlurred];
+        backdrop.frame = container.bounds;
+        [container insertSubview:backdrop atIndex:0];
+    }
+}
+#endif
 
 - (void)done {
     [self dismissViewControllerAnimated:YES completion:nil];

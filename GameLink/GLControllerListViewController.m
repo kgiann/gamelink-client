@@ -6,6 +6,7 @@
 #import "GLControllerListViewController.h"
 #import "GLControllerRemapViewController.h"
 #import "GLControllerNavigator.h"
+#import "GLStyle.h"
 #import "ControllerButtonRemap.h"
 
 @import GameController;
@@ -212,5 +213,31 @@
                                                           displayName:item[@"name"]];
     [self.navigationController pushViewController:vc animated:YES];
 }
+
+
+#if TARGET_OS_TV
+// GameLink's look over the Settings backdrop (see GLStyle).
+- (void)tableView:(UITableView*)tableView willDisplayCell:(UITableViewCell*)cell forRowAtIndexPath:(NSIndexPath*)indexPath {
+    GLStyleCell(cell);
+}
+
+- (void)tableView:(UITableView*)tableView willDisplayHeaderView:(UIView*)view forSection:(NSInteger)section {
+    GLStyleHeaderFooter(view, YES);
+}
+
+- (void)tableView:(UITableView*)tableView didUpdateFocusInContext:(UITableViewFocusUpdateContext*)context withAnimationCoordinator:(UIFocusAnimationCoordinator*)coordinator {
+    GLStyleTableFocusChange(context);
+}
+
+- (void)tableView:(UITableView*)tableView willDisplayFooterView:(UIView*)view forSection:(NSInteger)section {
+    GLStyleHeaderFooter(view, NO);
+}
+
+- (void)viewWillLayoutSubviews {
+    [super viewWillLayoutSubviews];
+    GLStyleTableView(self.tableView);
+    self.view.backgroundColor = UIColor.clearColor;
+}
+#endif
 
 @end

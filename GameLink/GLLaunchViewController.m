@@ -25,6 +25,7 @@
 #import "ControllerSupport.h"
 #import "GLHostActionsClient.h"
 #import "GLStreamMenuOverlay.h"
+#import "GLStyle.h"
 
 #if TARGET_OS_TV
 #import "GLTopShelfModel.h"
@@ -104,6 +105,130 @@ static void GLResetDisplayMode(void) {
 #endif
 }
 
+// "Tap" on touch screens, "Press" with the Siri Remote or a controller.
+#if TARGET_OS_TV
+#define GL_PRESS @"Press"
+#else
+#define GL_PRESS @"Tap"
+#endif
+
+#if TARGET_OS_TV
+// Pairing on tvOS: GameLink's panel with the PIN large enough to read from the
+// sofa. Menu/Back cancels, like the Cancel row.
+@interface GLPairingViewController : UIViewController
+- (instancetype)initWithPIN:(NSString*)pin onCancel:(void (^)(void))onCancel;
+@end
+
+@implementation GLPairingViewController {
+    NSString* _pin;
+    void (^_onCancel)(void);
+    GLRowButton* _cancelRow;
+}
+
+- (instancetype)initWithPIN:(NSString*)pin onCancel:(void (^)(void))onCancel {
+    self = [super initWithNibName:nil bundle:nil];
+    if (self) {
+        _pin = [pin copy];
+        _onCancel = [onCancel copy];
+        self.modalPresentationStyle = UIModalPresentationOverFullScreen;
+        self.modalTransitionStyle = UIModalTransitionStyleCrossDissolve;
+    }
+    return self;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = [UIColor colorWithWhite:0 alpha:0.55];
+
+    UIView* panel = [[UIView alloc] init];
+    panel.translatesAutoresizingMaskIntoConstraints = NO;
+    panel.layer.cornerRadius = GLMetricPanelRadius();
+    panel.clipsToBounds = YES;
+    UIVisualEffectView* blur = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleDark]];
+    blur.translatesAutoresizingMaskIntoConstraints = NO;
+    [panel addSubview:blur];
+
+    UILabel* brand = [[UILabel alloc] init];
+    brand.text = @"GAMELINK";
+    brand.font = GLFontEyebrow();
+    brand.textColor = GLColorTertiaryText();
+
+    UILabel* title = [[UILabel alloc] init];
+    title.text = @"Pair with Your Host";
+    title.font = GLFontTitle();
+    title.textColor = GLColorText();
+
+    UILabel* body = [[UILabel alloc] init];
+    body.text = @"Enter this PIN on the host. For Sunshine, use its web UI.";
+    body.font = GLFontBody();
+    body.textColor = GLColorSecondaryText();
+    body.numberOfLines = 0;
+
+    UILabel* pin = [[UILabel alloc] init];
+    UIFont* pinFont = [UIFont monospacedDigitSystemFontOfSize:GLStyleFont(UIFontTextStyleTitle1, UIFontWeightBold).pointSize * 1.4 weight:UIFontWeightBold];
+    pin.attributedText = [[NSAttributedString alloc] initWithString:_pin attributes:@{
+        NSFontAttributeName: pinFont,
+        NSKernAttributeName: @(pinFont.pointSize * 0.25),
+        NSForegroundColorAttributeName: GLColorText(),
+    }];
+    pin.accessibilityLabel = [NSString stringWithFormat:@"PIN %@", _pin];
+
+    _cancelRow = [[GLRowButton alloc] init];
+    [_cancelRow setTitle:@"Cancel" detail:nil];
+    [_cancelRow addTarget:self action:@selector(cancel) forControlEvents:UIControlEventPrimaryActionTriggered];
+
+    UIStackView* stack = [[UIStackView alloc] initWithArrangedSubviews:@[ brand, title, body, pin, _cancelRow ]];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.spacing = 8;
+    [stack setCustomSpacing:16 afterView:title];
+    [stack setCustomSpacing:28 afterView:body];
+    [stack setCustomSpacing:40 afterView:pin];
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [panel addSubview:stack];
+    [self.view addSubview:panel];
+
+    CGFloat pad = 56;
+    [NSLayoutConstraint activateConstraints:@[
+        [panel.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+        [panel.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor],
+        [panel.widthAnchor constraintEqualToConstant:900],
+        [blur.topAnchor constraintEqualToAnchor:panel.topAnchor],
+        [blur.bottomAnchor constraintEqualToAnchor:panel.bottomAnchor],
+        [blur.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor],
+        [blur.trailingAnchor constraintEqualToAnchor:panel.trailingAnchor],
+        [stack.topAnchor constraintEqualToAnchor:panel.topAnchor constant:pad],
+        [stack.bottomAnchor constraintEqualToAnchor:panel.bottomAnchor constant:-pad],
+        [stack.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor constant:pad],
+        [stack.trailingAnchor constraintEqualToAnchor:panel.trailingAnchor constant:-pad],
+    ]];
+}
+
+- (NSArray<id<UIFocusEnvironment>>*)preferredFocusEnvironments {
+    return _cancelRow ? @[ _cancelRow ] : @[];
+}
+
+- (void)cancel {
+    void (^onCancel)(void) = _onCancel;
+    _onCancel = nil;
+    [self dismissViewControllerAnimated:YES completion:nil];
+    if (onCancel) {
+        onCancel();
+    }
+}
+
+- (void)pressesBegan:(NSSet<UIPress*>*)presses withEvent:(UIPressesEvent*)event {
+    for (UIPress* press in presses) {
+        if (press.type == UIPressTypeMenu) {
+            [self cancel];
+            return;
+        }
+    }
+    [super pressesBegan:presses withEvent:event];
+}
+
+@end
+#endif
+
 @implementation GLLaunchViewController {
     // UI elements (built in code)
     UIView*                   _overlayView;
@@ -113,9 +238,11 @@ static void GLResetDisplayMode(void) {
     UIButton*                 _connectButton;
     UIButton*                 _cancelButton;
 #if TARGET_OS_TV
-    // Bridges focus from the top-right gear (nav bar) down to the centered action
-    // button, which a straight-down swipe wouldn't otherwise reach.
-    UIFocusGuide*             _actionFocusGuide;
+    // tvOS: Settings sits next to the action buttons (no navigation bar), and a
+    // labelled Settings capsule takes Connect's place while nothing is set up.
+    UIButton*                 _settingsButton;
+    UIView*                   _tvContent;   // hidden until the first state, so launch shows no lone gear
+    UIButton*                 _setupButton;
 #endif
 
     // Connection state
@@ -125,7 +252,7 @@ static void GLResetDisplayMode(void) {
     StreamConfiguration*      _streamConfig;
     NSData*                   _clientCert;
     NSString*                 _uniqueId;
-    UIAlertController*        _pairAlert;
+    UIViewController*         _pairAlert;   // UIAlertController on iOS, GLPairingViewController on tvOS
     GLConnectionState         _state;
     GLStreamingState          _streamingState;
 
@@ -156,17 +283,14 @@ static void GLResetDisplayMode(void) {
     _opQueue = [[NSOperationQueue alloc] init];
 
     [self buildOverlayUI];
-    [self.navigationController setNavigationBarHidden:NO animated:NO];
-
-    // Configure a fully transparent navigation bar so only the button is visible.
-    // tvOS doesn't support UINavigationBarAppearance (it throws at runtime), so it
-    // must use the legacy background/shadow-image customization instead.
 #if TARGET_OS_TV
-    [self.navigationController.navigationBar setBackgroundImage:[UIImage new] forBarMetrics:UIBarMetricsDefault];
-    self.navigationController.navigationBar.shadowImage = [UIImage new];
-    self.navigationController.navigationBar.translucent = YES;
-    self.navigationController.navigationBar.backgroundColor = [UIColor clearColor];
+    [self.navigationController setNavigationBarHidden:YES animated:NO];
 #else
+    [self.navigationController setNavigationBarHidden:NO animated:NO];
+#endif
+
+#if !TARGET_OS_TV
+    // Configure a fully transparent navigation bar so only the button is visible.
     UINavigationBarAppearance *appearance = [[UINavigationBarAppearance alloc] init];
     [appearance configureWithTransparentBackground];
     appearance.backgroundColor = [UIColor clearColor];
@@ -174,7 +298,6 @@ static void GLResetDisplayMode(void) {
     appearance.shadowColor = [UIColor clearColor];
     self.navigationController.navigationBar.standardAppearance = appearance;
     self.navigationController.navigationBar.scrollEdgeAppearance = appearance;
-#endif
     self.navigationController.navigationBar.tintColor = [UIColor whiteColor];
 
     // Add a gear button as the right bar button item. Sizing the glyph from a
@@ -184,6 +307,7 @@ static void GLResetDisplayMode(void) {
     UIBarButtonItem *settingsItem = [[UIBarButtonItem alloc] initWithImage:gear style:UIBarButtonItemStylePlain target:self action:@selector(settingsTapped)];
     settingsItem.accessibilityLabel = @"Settings";
     self.navigationItem.rightBarButtonItem = settingsItem;
+#endif
 
     // Connect to host when GameLink becomes active.
     [[NSNotificationCenter defaultCenter] addObserver: self
@@ -216,7 +340,11 @@ static void GLResetDisplayMode(void) {
 - (void)viewWillAppear:(BOOL)animated {
     Log(LOG_I, @"viewWillAppear");
     [super viewWillAppear:animated];
+#if TARGET_OS_TV
+    [self.navigationController setNavigationBarHidden:YES animated:animated];
+#else
     [self.navigationController setNavigationBarHidden:NO animated:animated];
+#endif
 
     // Returning from stream or settings is handled by viewWillAppear/settingsDidSave.
     // The host app keeps running; Connect resumes it.
@@ -251,55 +379,42 @@ static void GLResetDisplayMode(void) {
     _spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
     _spinner.color = [UIColor whiteColor];
     _spinner.translatesAutoresizingMaskIntoConstraints = NO;
-    [_overlayView addSubview:_spinner];
 
     _statusLabel = [[UILabel alloc] init];
-    _statusLabel.textColor = [UIColor whiteColor];
-    {
-        UIFont *base = [UIFont preferredFontForTextStyle:UIFontTextStyleTitle1];
-        UIFontDescriptor *desc = [base.fontDescriptor fontDescriptorByAddingAttributes:@{UIFontDescriptorTraitsAttribute: @{UIFontWeightTrait: @(UIFontWeightMedium)}}];
-        _statusLabel.font = [UIFont fontWithDescriptor:desc size:0.0];
-    }
-    _statusLabel.textAlignment = NSTextAlignmentCenter;
+    _statusLabel.textColor = GLColorText();
     _statusLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    [_overlayView addSubview:_statusLabel];
 
     _detailLabel = [[UILabel alloc] init];
-    _detailLabel.textColor = [UIColor colorWithWhite:0.7 alpha:1.0];
-    _detailLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
-    _detailLabel.textAlignment = NSTextAlignmentCenter;
+    _detailLabel.textColor = GLColorSecondaryText();
+    _detailLabel.font = GLFontBody();
     _detailLabel.numberOfLines = 3;
     _detailLabel.translatesAutoresizingMaskIntoConstraints = NO;
+
+#if TARGET_OS_TV
+    [self buildTVOverlay];
+#else
+    [_overlayView addSubview:_spinner];
+    _statusLabel.font = GLStyleFont(UIFontTextStyleTitle1, UIFontWeightMedium);
+    _statusLabel.textAlignment = NSTextAlignmentCenter;
+    [_overlayView addSubview:_statusLabel];
+    _detailLabel.textAlignment = NSTextAlignmentCenter;
     [_overlayView addSubview:_detailLabel];
 
+    UIFont* buttonFont = GLStyleFont(UIFontTextStyleTitle3, UIFontWeightSemibold);
     _connectButton = [UIButton buttonWithType:UIButtonTypeSystem];
     [_connectButton setTitle:@"Connect" forState:UIControlStateNormal];
-    {
-        UIFont *base = [UIFont preferredFontForTextStyle:UIFontTextStyleTitle3];
-        UIFontDescriptor *desc = [base.fontDescriptor fontDescriptorByAddingAttributes:@{UIFontDescriptorTraitsAttribute: @{UIFontWeightTrait: @(UIFontWeightSemibold)}}];
-        _connectButton.titleLabel.font = [UIFont fontWithDescriptor:desc size:0.0];
-    }
-    [_connectButton addTarget:self action:@selector(connectTapped) forControlEvents:UIControlEventPrimaryActionTriggered];
+    _connectButton.titleLabel.font = buttonFont;
     _connectButton.translatesAutoresizingMaskIntoConstraints = NO;
-    _connectButton.hidden = YES;
     [_overlayView addSubview:_connectButton];
 
     // Shown only while connecting; lets the user abort the connect stage.
     _cancelButton = [UIButton buttonWithType:UIButtonTypeSystem];
     [_cancelButton setTitle:@"Cancel" forState:UIControlStateNormal];
-    {
-        UIFont *base = [UIFont preferredFontForTextStyle:UIFontTextStyleTitle3];
-        UIFontDescriptor *desc = [base.fontDescriptor fontDescriptorByAddingAttributes:@{UIFontDescriptorTraitsAttribute: @{UIFontWeightTrait: @(UIFontWeightSemibold)}}];
-        _cancelButton.titleLabel.font = [UIFont fontWithDescriptor:desc size:0.0];
-    }
-    [_cancelButton addTarget:self action:@selector(cancelTapped) forControlEvents:UIControlEventPrimaryActionTriggered];
+    _cancelButton.titleLabel.font = buttonFont;
     _cancelButton.translatesAutoresizingMaskIntoConstraints = NO;
-    _cancelButton.hidden = YES;
     [_overlayView addSubview:_cancelButton];
 
-    // Spacing scales with the body font's line height, which is far larger on
-    // tvOS than iOS — so the layout breathes on TV without any per-idiom constants.
-    // (On iOS the unit is ~20pt, matching the values these replace.)
+    // Spacing scales with the body font's line height (~20pt on iOS).
     CGFloat unit = _detailLabel.font.lineHeight;
     CGFloat spinnerOffset = unit * 2.5; // vertical centering bias for the whole stack
     CGFloat statusTopGap  = unit;
@@ -328,27 +443,66 @@ static void GLResetDisplayMode(void) {
         [_cancelButton.topAnchor constraintEqualToAnchor:_detailLabel.bottomAnchor constant:buttonTopGap],
         [_cancelButton.centerXAnchor constraintEqualToAnchor:_overlayView.centerXAnchor],
     ]];
+#endif
+
+    [_connectButton addTarget:self action:@selector(connectTapped) forControlEvents:UIControlEventPrimaryActionTriggered];
+    [_cancelButton addTarget:self action:@selector(cancelTapped) forControlEvents:UIControlEventPrimaryActionTriggered];
+    _connectButton.hidden = YES;
+    _cancelButton.hidden = YES;
+}
 
 #if TARGET_OS_TV
-    // Bridge focus from the top-right gear down to the centered action button.
-    // Critically, the guide's frame must NOT overlap the gear: a focus guide is
-    // disabled by the system while its frame overlaps the currently focused view,
-    // so anchoring the top to the safe area (below the nav bar) is what lets a
-    // downward move from the gear actually land in the guide.
-    // It also occupies only the column to the *right* of the button, so an upward
-    // move from the centered button travels the center column, never touches the
-    // guide, and reaches the gear natively. Target/enabled synced in updateUI:.
-    _actionFocusGuide = [[UIFocusGuide alloc] init];
-    _actionFocusGuide.enabled = NO;
-    [self.view addLayoutGuide:_actionFocusGuide];
+// The art, darkened; then GAMELINK, the state, what to do, and the buttons, all
+// centred. Connect (or Cancel, or Settings while nothing is set up) and the
+// round Settings button sit side by side.
+- (void)buildTVOverlay {
+    GLBackdropView* backdrop = [[GLBackdropView alloc] initWithStyle:GLBackdropStyleDimmed];
+    backdrop.frame = _overlayView.bounds;
+    [_overlayView addSubview:backdrop];
+
+    UILabel* brand = [[UILabel alloc] init];
+    brand.text = @"GAMELINK";
+    brand.font = GLFontEyebrow();
+    brand.textColor = GLColorTertiaryText();
+
+    _spinner.hidesWhenStopped = YES;
+    _statusLabel.font = GLFontHero();
+    _statusLabel.numberOfLines = 2;
+    _statusLabel.textAlignment = NSTextAlignmentCenter;
+    _detailLabel.textAlignment = NSTextAlignmentCenter;
+
+    _connectButton = [GLButton pillWithTitle:@"Connect" symbol:@"play.fill"];
+    _cancelButton = [GLButton pillWithTitle:@"Cancel" symbol:nil];
+    _setupButton = [GLButton pillWithTitle:@"Settings" symbol:@"gearshape.fill"];
+    _settingsButton = [GLButton circleWithSymbol:@"gearshape.fill" label:@"Settings"];
+    _setupButton.hidden = YES;
+    [_setupButton addTarget:self action:@selector(settingsTapped) forControlEvents:UIControlEventPrimaryActionTriggered];
+    [_settingsButton addTarget:self action:@selector(settingsTapped) forControlEvents:UIControlEventPrimaryActionTriggered];
+
+    UIStackView* buttons = [[UIStackView alloc] initWithArrangedSubviews:@[ _connectButton, _cancelButton, _setupButton, _settingsButton ]];
+    buttons.spacing = 40;
+    buttons.alignment = UIStackViewAlignmentCenter;
+
+    UIStackView* content = [[UIStackView alloc] initWithArrangedSubviews:@[ brand, _spinner, _statusLabel, _detailLabel, buttons ]];
+    content.axis = UILayoutConstraintAxisVertical;
+    content.alignment = UIStackViewAlignmentCenter;
+    content.spacing = 12;
+    [content setCustomSpacing:20 afterView:brand];
+    [content setCustomSpacing:28 afterView:_spinner];
+    [content setCustomSpacing:60 afterView:_detailLabel];
+    content.translatesAutoresizingMaskIntoConstraints = NO;
+    content.alpha = 0;
+    _tvContent = content;
+    [_overlayView addSubview:content];
+
     [NSLayoutConstraint activateConstraints:@[
-        [_actionFocusGuide.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
-        [_actionFocusGuide.leadingAnchor constraintEqualToAnchor:_connectButton.trailingAnchor],
-        [_actionFocusGuide.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
-        [_actionFocusGuide.bottomAnchor constraintEqualToAnchor:_connectButton.topAnchor],
+        [content.centerXAnchor constraintEqualToAnchor:_overlayView.centerXAnchor],
+        [content.centerYAnchor constraintEqualToAnchor:_overlayView.centerYAnchor],
+        [content.widthAnchor constraintLessThanOrEqualToAnchor:_overlayView.safeAreaLayoutGuide.widthAnchor],
+        [_detailLabel.widthAnchor constraintLessThanOrEqualToConstant:1200],
     ]];
-#endif
 }
+#endif
 
 - (void)updateUI:(GLConnectionState)state status:(NSString*)status detail:(NSString*)detail {
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -369,15 +523,20 @@ static void GLResetDisplayMode(void) {
 
         self->_cancelButton.hidden = !isConnecting;
         self->_connectButton.hidden = !(isError || isStreamEnded);
-
 #if TARGET_OS_TV
-        // Redirect a downward move from the gear to whichever action button is showing.
-        UIButton* actionButton = !self->_connectButton.hidden ? self->_connectButton
-                               : (!self->_cancelButton.hidden ? self->_cancelButton : nil);
-        self->_actionFocusGuide.preferredFocusEnvironments = actionButton ? @[ actionButton ] : @[];
-        self->_actionFocusGuide.enabled = (actionButton != nil);
+        // The labelled capsule only while host or app is missing.
+        NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
+        BOOL needsSetup = isUnconfigured && ([defaults stringForKey:kGLHostAddress].length == 0 ||
+                                             [defaults stringForKey:kGLAppName].length == 0);
+        self->_setupButton.hidden = !needsSetup;
+        self->_settingsButton.hidden = needsSetup;
 #endif
 
+#if TARGET_OS_TV
+        if (self->_tvContent.alpha == 0) {
+            [UIView animateWithDuration:0.2 animations:^{ self->_tvContent.alpha = 1; }];
+        }
+#endif
         [self refreshPreferredFocus];
     });
 }
@@ -397,11 +556,15 @@ static void GLResetDisplayMode(void) {
     // falling back to the gear so focus is never left on nothing.
     if (!_connectButton.hidden) return @[ _connectButton ];
     if (!_cancelButton.hidden)  return @[ _cancelButton ];
+#if TARGET_OS_TV
+    return @[ _setupButton.hidden ? _settingsButton : _setupButton ];
+#else
     return self.navigationController.navigationBar ? @[ self.navigationController.navigationBar ] : @[];
+#endif
 }
 
 - (void)showStreamEndedState {
-    [self updateUI:GLStateStreamEnded status:@"Stream Ended" detail:@"Tap Connect to reconnect"];
+    [self updateUI:GLStateStreamEnded status:@"Stream Ended" detail:GL_PRESS @" Connect to reconnect."];
 }
 
 #pragma mark - Connection Entry Point
@@ -416,7 +579,7 @@ static void GLResetDisplayMode(void) {
 
     if (hostAddress.length == 0 || appName.length == 0) {
         _connecting = NO;
-        [self updateUI:GLStateUnconfigured status:@"Not Configured" detail:@"Tap Settings to set your host and app."];
+        [self updateUI:GLStateUnconfigured status:@"Not Configured" detail:GL_PRESS @" Settings to set your host and app."];
         return;
     }
 
@@ -740,7 +903,7 @@ static void GLResetDisplayMode(void) {
 - (void)topShelfPickCancelledWithGeneration:(NSInteger)gen {
     if (gen != _connectGeneration) return;
     _connecting = NO;
-    [self updateUI:GLStateStreamEnded status:@"Not Started" detail:@"Tap Connect to stream."];
+    [self updateUI:GLStateStreamEnded status:@"Not Started" detail:GL_PRESS @" Connect to stream."];
 }
 
 // Decides what a Top Shelf pick means once the host answers:
@@ -897,7 +1060,7 @@ static void GLResetDisplayMode(void) {
         return;
     }
     [self cancelInFlightConnection];
-    [self updateUI:GLStateError status:@"Connection Cancelled" detail:@"Tap Connect to try again."];
+    [self updateUI:GLStateError status:@"Connection Cancelled" detail:GL_PRESS @" Connect to try again."];
 }
 
 #pragma mark - Button Actions
@@ -925,15 +1088,23 @@ static void GLResetDisplayMode(void) {
 - (void)startPairing:(NSString*)PIN {
     dispatch_sync(dispatch_get_main_queue(), ^{
         if (_pendingPairGen != _connectGeneration) return; // cancelled
-        _pairAlert = [UIAlertController
+        void (^cancelled)(void) = ^{
+            self->_pairAlert = nil;
+            [self updateUI:GLStateUnconfigured status:@"Pairing Cancelled" detail:@""];
+        };
+#if TARGET_OS_TV
+        _pairAlert = [[GLPairingViewController alloc] initWithPIN:PIN onCancel:cancelled];
+#else
+        UIAlertController* alert = [UIAlertController
             alertControllerWithTitle:@"Pairing"
             message:[NSString stringWithFormat:
                 @"Enter the following PIN on your host:\n\n%@\n\nFor Sunshine, use the web UI to enter the PIN.", PIN]
             preferredStyle:UIAlertControllerStyleAlert];
-        [_pairAlert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleDestructive handler:^(UIAlertAction* action) {
-            self->_pairAlert = nil;
-            [self updateUI:GLStateUnconfigured status:@"Pairing Cancelled" detail:@""];
+        [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleDestructive handler:^(UIAlertAction* action) {
+            cancelled();
         }]];
+        _pairAlert = alert;
+#endif
         [self presentViewController:_pairAlert animated:YES completion:nil];
     });
 }
@@ -949,7 +1120,7 @@ static void GLResetDisplayMode(void) {
 
     dispatch_async(dispatch_get_main_queue(), ^{
         if (gen != self->_connectGeneration) return; // cancelled
-        UIAlertController* alert = self->_pairAlert;
+        UIViewController* alert = self->_pairAlert;
         self->_pairAlert = nil;
         // Wait for the alert dismiss animation to finish before pushing the stream view,
         // otherwise performSegueWithIdentifier: fails while a VC is still being presented.
@@ -967,7 +1138,7 @@ static void GLResetDisplayMode(void) {
     NSInteger gen = _pendingPairGen;
     dispatch_async(dispatch_get_main_queue(), ^{
         if (gen != self->_connectGeneration) return; // cancelled
-        UIAlertController* alert = self->_pairAlert;
+        UIViewController* alert = self->_pairAlert;
         self->_pairAlert = nil;
         if (alert) {
             [alert dismissViewControllerAnimated:YES completion:^{
@@ -983,7 +1154,7 @@ static void GLResetDisplayMode(void) {
     NSInteger gen = _pendingPairGen;
     dispatch_async(dispatch_get_main_queue(), ^{
         if (gen != self->_connectGeneration) return; // cancelled
-        UIAlertController* alert = self->_pairAlert;
+        UIViewController* alert = self->_pairAlert;
         self->_pairAlert = nil;
         if (alert) {
             [alert dismissViewControllerAnimated:YES completion:^{
@@ -996,4 +1167,3 @@ static void GLResetDisplayMode(void) {
 }
 
 @end
-
