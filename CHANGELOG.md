@@ -12,11 +12,12 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
   confirm. The remote's own pad (Xbox, when no controller holds player 1) was fine.
 - Now: while merged into player 1, the remote's click sends whatever player 1's button labelled A sends, and Menu what
   its B sends: the ABXY swap setting and the controller's remap included (`ControllerSupport findLabelFlagsFor:`,
-  `mergedButtonFlagsFor:`, `Controller.labelAFlag`/`labelBFlag`). Nintendo pads print A on the right (buttonB in
-  GameController's positional mapping), Xbox and PlayStation pads at the bottom. The host's pad kind, its face-button
-  swap and Steam's layout settings then treat the remote like player 1, so changing any of them, or using another
-  player 1 controller, keeps the remote right as long as that controller's own labels are right. tvOS only; the log
-  shows each controller's A/B flags and GameController's button symbols.
+  `mergedButtonFlagsFor:`, `Controller.labelAFlag`/`labelBFlag`). The A and B buttons are found from GameController's
+  button symbols (`sfSymbolsName` a.circle, b.circle; the 8BitDo in Switch mode reports buttonA as a.circle, so
+  Nintendo pads are mapped by label), else buttonA/buttonB. The host's pad kind, its face-button swap and Steam's
+  layout settings then treat the remote like player 1, so changing any of them, or using another player 1
+  controller, keeps the remote right as long as that controller's own labels are right. tvOS only; the log shows
+  each controller's A/B flags and button symbols.
 - Checked: tvOS build. Not yet tried on the Apple TV.
 
 ### Siri Remote navigates Steam in the stream

@@ -440,11 +440,26 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
     return [self mapFlag:flag forController:controller];
 }
 
+// The face button printed with this letter ("a" or "b"), from the symbol
+// GameController gives each button (a.circle, b.circle...), or nil.
++(GCControllerButtonInput*) faceButtonLabelled:(NSString*)letter gamepad:(GCExtendedGamepad*)gamepad
+{
+    if (@available(tvOS 14.0, *)) {
+        NSString* prefix = [letter stringByAppendingString:@".circle"];
+        for (GCControllerButtonInput* button in @[ gamepad.buttonA, gamepad.buttonB, gamepad.buttonX, gamepad.buttonY ]) {
+            if ([button.sfSymbolsName hasPrefix:prefix]) {
+                return button;
+            }
+        }
+    }
+    return nil;
+}
+
 // Work out which flags this controller's A and B labels send, for the remote.
-// Xbox and PlayStation pads print confirm at the bottom (buttonA). Nintendo
-// pads print A on the right, and GameController maps face buttons by
-// position, so their A is buttonB (g1's face-button swap, which makes the
-// 8BitDo follow its labels in Steam, relies on that too).
+// GameController names each face button by its printed glyph; an 8BitDo in
+// Switch mode reports buttonA as "a.circle", i.e. Nintendo pads are mapped by
+// label, not position. PlayStation glyphs have no letters: their confirm
+// (cross) is buttonA, which is also the fallback.
 -(void) findLabelFlagsFor:(Controller*)limeController
 {
     GCExtendedGamepad* gamepad = limeController.gamepad.extendedGamepad;
@@ -452,9 +467,13 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
         limeController.labelAFlag = limeController.labelBFlag = 0;
         return;
     }
-    BOOL nintendo = [ControllerButtonRemap detectedTypeForGamepad:limeController.gamepad] == LI_CTYPE_NINTENDO;
-    GCControllerButtonInput* labelA = nintendo ? gamepad.buttonB : gamepad.buttonA;
-    GCControllerButtonInput* labelB = nintendo ? gamepad.buttonA : gamepad.buttonB;
+    GCControllerButtonInput* labelA = [ControllerSupport faceButtonLabelled:@"a" gamepad:gamepad];
+    GCControllerButtonInput* labelB = [ControllerSupport faceButtonLabelled:@"b" gamepad:gamepad];
+    BOOL fromSymbols = labelA != nil && labelB != nil && labelA != labelB;
+    if (!fromSymbols) {
+        labelA = gamepad.buttonA;
+        labelB = gamepad.buttonB;
+    }
     limeController.labelAFlag = [self flagForFaceButton:labelA gamepad:gamepad controller:limeController];
     limeController.labelBFlag = [self flagForFaceButton:labelB gamepad:gamepad controller:limeController];
     NSString* symbols = @"";
@@ -462,9 +481,9 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
         symbols = [NSString stringWithFormat:@", symbols A=%@ B=%@",
                    gamepad.buttonA.sfSymbolsName, gamepad.buttonB.sfSymbolsName];
     }
-    Log(LOG_I, @"Siri Remote: player %d's A sends 0x%x, B sends 0x%x (%@ layout%@)",
+    Log(LOG_I, @"Siri Remote: player %d's A sends 0x%x, B sends 0x%x (%@%@)",
         limeController.playerIndex, limeController.labelAFlag, limeController.labelBFlag,
-        nintendo ? @"Nintendo" : @"Xbox", symbols);
+        fromSymbols ? @"from button symbols" : @"buttonA/buttonB", symbols);
 }
 #endif
 
