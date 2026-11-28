@@ -5,15 +5,18 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
 
 ## [main]
 
-### Siri Remote's A and B no longer swapped next to a Switch-type controller
+### Siri Remote's A and B follow player 1's controller
 - Was: with a controller reported as Nintendo holding player 1 (the 8BitDo), the remote's buttons merge into that
   controller's host pad, a Switch Pro. g1 has `gamelink_pad_swap_face_buttons = enabled`, so the host swapped the
   remote's A/B too: the click landed on the right-hand Switch A, which Steam reads by position as back, and Menu as
   confirm. The remote's own pad (Xbox, when no controller holds player 1) was fine.
-- Now: when the remote's buttons merge into a player 1 reported as Nintendo, the client swaps the remote's A/B first,
-  so the host's swap puts click on confirm and Menu on back (`ControllerSupport mergedButtonFlagsFor:`,
-  `Controller.reportedType`). tvOS only; physical controllers and the ABXY swap setting are unchanged. Assumes the
-  host's face-button swap is on, as on g1; with it off the remote would be swapped the other way.
+- Now: while merged into player 1, the remote's click sends whatever player 1's button labelled A sends, and Menu what
+  its B sends: the ABXY swap setting and the controller's remap included (`ControllerSupport findLabelFlagsFor:`,
+  `mergedButtonFlagsFor:`, `Controller.labelAFlag`/`labelBFlag`). Nintendo pads print A on the right (buttonB in
+  GameController's positional mapping), Xbox and PlayStation pads at the bottom. The host's pad kind, its face-button
+  swap and Steam's layout settings then treat the remote like player 1, so changing any of them, or using another
+  player 1 controller, keeps the remote right as long as that controller's own labels are right. tvOS only; the log
+  shows each controller's A/B flags and GameController's button symbols.
 - Checked: tvOS build. Not yet tried on the Apple TV.
 
 ### Siri Remote navigates Steam in the stream

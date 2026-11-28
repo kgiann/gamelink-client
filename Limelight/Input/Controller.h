@@ -50,8 +50,10 @@ typedef struct {
 @property (nonatomic)                   float lastBatteryLevel;
 
 @property (nonatomic)                   BOOL reportedArrival;
-// LI_CTYPE_* sent with the arrival event; the host picks its pad kind from it.
-@property (nonatomic)                   uint8_t reportedType;
+// tvOS: the flags this controller sends for its buttons labelled A and B,
+// which the Siri Remote's click and Menu copy while merged into it.
+@property (nonatomic)                   int labelAFlag;
+@property (nonatomic)                   int labelBFlag;
 @property (nonatomic)                   Controller* _Nullable mergedWithController;
 
 // Source-flag -> target-flag remapping for this controller (nil == identity).

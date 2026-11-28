@@ -398,26 +398,75 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
 }
 
 // The buttons of the controller merged into this one, as sent to the host.
-// The Siri Remote's buttons mean a position (click = bottom = confirm, Menu =
-// right = back), which an Xbox or DualSense pad keeps. A Switch Pro pad does
-// not: the host builds one for a controller reported as Nintendo, and with
-// gamelink_pad_swap_face_buttons (on for g1) it swaps A/B so physical Switch
-// pads follow their labels. The remote's click then lands on the right-hand
-// Switch A, which Steam reads by position as back. Swap the remote's A/B
-// first so the host's swap puts them back where Steam expects them.
+// On tvOS that is the Siri Remote, whose click means confirm and Menu means
+// back. Whether a given button confirms in Steam depends on the host's pad
+// kind, its face-button swap and Steam's own layout settings, none of which
+// the client can see. Player 1's own buttons go through all of them, so the
+// remote presses whatever player 1's A and B buttons send (labelAFlag and
+// labelBFlag): if player 1's labels are right in Steam, so is the remote.
 -(int) mergedButtonFlagsFor:(Controller*)controller
 {
     int flags = controller.mergedWithController.lastButtonFlags;
 #if TARGET_OS_TV
     if (controller.mergedWithController == _oscController &&
-        controller.reportedType == LI_CTYPE_NINTENDO) {
-        int ab = flags & (A_FLAG | B_FLAG);
+        controller.labelAFlag != 0 && controller.labelBFlag != 0) {
+        int remote = flags;
         flags &= ~(A_FLAG | B_FLAG);
-        flags |= ((ab & A_FLAG) ? B_FLAG : 0) | ((ab & B_FLAG) ? A_FLAG : 0);
+        flags |= (remote & A_FLAG) ? controller.labelAFlag : 0;
+        flags |= (remote & B_FLAG) ? controller.labelBFlag : 0;
     }
 #endif
     return flags;
 }
+
+#if TARGET_OS_TV
+// The flag a face button of this controller sends: the ABXY swap setting
+// first, then the controller's remap, as in its valueChangedHandler.
+-(int) flagForFaceButton:(GCControllerButtonInput*)button gamepad:(GCExtendedGamepad*)gamepad controller:(Controller*)controller
+{
+    int flag;
+    if (button == gamepad.buttonA) {
+        flag = _swapABXYButtons ? B_FLAG : A_FLAG;
+    }
+    else if (button == gamepad.buttonB) {
+        flag = _swapABXYButtons ? A_FLAG : B_FLAG;
+    }
+    else if (button == gamepad.buttonX) {
+        flag = _swapABXYButtons ? Y_FLAG : X_FLAG;
+    }
+    else {
+        flag = _swapABXYButtons ? X_FLAG : Y_FLAG;
+    }
+    return [self mapFlag:flag forController:controller];
+}
+
+// Work out which flags this controller's A and B labels send, for the remote.
+// Xbox and PlayStation pads print confirm at the bottom (buttonA). Nintendo
+// pads print A on the right, and GameController maps face buttons by
+// position, so their A is buttonB (g1's face-button swap, which makes the
+// 8BitDo follow its labels in Steam, relies on that too).
+-(void) findLabelFlagsFor:(Controller*)limeController
+{
+    GCExtendedGamepad* gamepad = limeController.gamepad.extendedGamepad;
+    if (gamepad == nil) {
+        limeController.labelAFlag = limeController.labelBFlag = 0;
+        return;
+    }
+    BOOL nintendo = [ControllerButtonRemap detectedTypeForGamepad:limeController.gamepad] == LI_CTYPE_NINTENDO;
+    GCControllerButtonInput* labelA = nintendo ? gamepad.buttonB : gamepad.buttonA;
+    GCControllerButtonInput* labelB = nintendo ? gamepad.buttonA : gamepad.buttonB;
+    limeController.labelAFlag = [self flagForFaceButton:labelA gamepad:gamepad controller:limeController];
+    limeController.labelBFlag = [self flagForFaceButton:labelB gamepad:gamepad controller:limeController];
+    NSString* symbols = @"";
+    if (@available(tvOS 14.0, *)) {
+        symbols = [NSString stringWithFormat:@", symbols A=%@ B=%@",
+                   gamepad.buttonA.sfSymbolsName, gamepad.buttonB.sfSymbolsName];
+    }
+    Log(LOG_I, @"Siri Remote: player %d's A sends 0x%x, B sends 0x%x (%@ layout%@)",
+        limeController.playerIndex, limeController.labelAFlag, limeController.labelBFlag,
+        nintendo ? @"Nintendo" : @"Xbox", symbols);
+}
+#endif
 
 // No controller holds host pad 0: give it to the remote now rather than on
 // its first use (Steam takes seconds to notice a new pad). The caller reports
@@ -1060,7 +1109,11 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
 #endif
     }
 
-    limeController.reportedType = type;
+#if TARGET_OS_TV
+    if (controller) {
+        [self findLabelFlagsFor:limeController];
+    }
+#endif
 
     // Report the new controller to the host
     // NB: This will fail if the connection hasn't been fully established yet
