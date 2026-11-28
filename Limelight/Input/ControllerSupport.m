@@ -397,6 +397,28 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
     }
 }
 
+// The buttons of the controller merged into this one, as sent to the host.
+// The Siri Remote's buttons mean a position (click = bottom = confirm, Menu =
+// right = back), which an Xbox or DualSense pad keeps. A Switch Pro pad does
+// not: the host builds one for a controller reported as Nintendo, and with
+// gamelink_pad_swap_face_buttons (on for g1) it swaps A/B so physical Switch
+// pads follow their labels. The remote's click then lands on the right-hand
+// Switch A, which Steam reads by position as back. Swap the remote's A/B
+// first so the host's swap puts them back where Steam expects them.
+-(int) mergedButtonFlagsFor:(Controller*)controller
+{
+    int flags = controller.mergedWithController.lastButtonFlags;
+#if TARGET_OS_TV
+    if (controller.mergedWithController == _oscController &&
+        controller.reportedType == LI_CTYPE_NINTENDO) {
+        int ab = flags & (A_FLAG | B_FLAG);
+        flags &= ~(A_FLAG | B_FLAG);
+        flags |= ((ab & A_FLAG) ? B_FLAG : 0) | ((ab & B_FLAG) ? A_FLAG : 0);
+    }
+#endif
+    return flags;
+}
+
 // No controller holds host pad 0: give it to the remote now rather than on
 // its first use (Steam takes seconds to notice a new pad). The caller reports
 // the arrival.
@@ -719,7 +741,7 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
             
             // If this is merged with another controller, combine the inputs
             if (controller.mergedWithController) {
-                buttonFlags |= controller.mergedWithController.lastButtonFlags;
+                buttonFlags |= [self mergedButtonFlagsFor:controller];
                 leftTrigger = MAX(leftTrigger, controller.mergedWithController.lastLeftTrigger);
                 rightTrigger = MAX(rightTrigger, controller.mergedWithController.lastRightTrigger);
                 leftStickX = MAX_MAGNITUDE(leftStickX, controller.mergedWithController.lastLeftStickX);
@@ -1037,6 +1059,8 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
         supportedButtonFlags |= SPECIAL_FLAG;
 #endif
     }
+
+    limeController.reportedType = type;
 
     // Report the new controller to the host
     // NB: This will fail if the connection hasn't been fully established yet

@@ -50,6 +50,8 @@ typedef struct {
 @property (nonatomic)                   float lastBatteryLevel;
 
 @property (nonatomic)                   BOOL reportedArrival;
+// LI_CTYPE_* sent with the arrival event; the host picks its pad kind from it.
+@property (nonatomic)                   uint8_t reportedType;
 @property (nonatomic)                   Controller* _Nullable mergedWithController;
 
 // Source-flag -> target-flag remapping for this controller (nil == identity).
