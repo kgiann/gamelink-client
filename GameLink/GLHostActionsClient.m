@@ -86,4 +86,12 @@
     }];
 }
 
+- (void)openSteamPage:(NSInteger)appId completion:(void (^)(NSInteger, NSString*))completion {
+    [self perform:^NSURLRequest*(HttpManager* manager) {
+        return [manager newGameLinkSteamOpenRequest:appId];
+    } completion:^(GLHostAnswer* answer, NSString* error) {
+        completion(answer.statusCode, error);
+    }];
+}
+
 @end

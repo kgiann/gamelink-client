@@ -88,6 +88,20 @@ static GLTopShelfLink* gPendingLink;
     return link;
 }
 
++ (GLTopShelfStyle)topShelfStyle {
+    GLSharedContainer* container = [GLSharedContainer sharedContainer];
+    return container != nil ? container.topShelfStyle : GLTopShelfStyleCarousel;
+}
+
++ (void)setTopShelfStyle:(GLTopShelfStyle)style {
+    GLSharedContainer* container = [GLSharedContainer sharedContainer];
+    if (container == nil || container.topShelfStyle == style) {
+        return;
+    }
+    container.topShelfStyle = style;
+    [TVTopShelfContentProvider topShelfContentDidChange];
+}
+
 + (NSString*)cachedNameForAppId:(NSInteger)appId {
     for (GLSteamGame* game in [GLSharedContainer sharedContainer].cachedLibrary) {
         if (game.appId == appId) {

@@ -5,11 +5,12 @@
 //  The TV app's side of the Top Shelf: hands the extension what it needs to
 //  reach the host (address, pinned certificate, client identity), refreshes
 //  the shared library cache while the host is known to be awake, and tells
-//  tvOS the row changed. Every method does nothing outside tvOS or when the
-//  App Group is not available.
+//  tvOS the row changed. GameLink TV target only; the methods do nothing when
+//  the App Group is not available (a build signed without it).
 //
 
 #import <Foundation/Foundation.h>
+#import "GLTopShelfModel.h"
 
 @class TemporaryHost, GLTopShelfLink;
 
@@ -38,6 +39,11 @@ extern NSString* const GLTopShelfLinkNotification;
 // launch screen. Main thread.
 + (void)setPendingLink:(GLTopShelfLink*)link;
 + (nullable GLTopShelfLink*)takePendingLink;
+
+// The Top Shelf style setting (carousel or posters); changing it reloads the
+// row. Carousel when the App Group is not available.
++ (GLTopShelfStyle)topShelfStyle;
++ (void)setTopShelfStyle:(GLTopShelfStyle)style;
 
 // The name of a cached library game, for messages (nil when unknown).
 + (nullable NSString*)cachedNameForAppId:(NSInteger)appId;

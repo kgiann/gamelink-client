@@ -427,6 +427,7 @@ static void GLResetDisplayMode(void) {
     // A game launch left over from an attempt that never streamed must not
     // fire on this stream; a Top Shelf pick sets a new one below.
     [GLStreamMenuOverlay setPendingSteamLaunch:0 name:nil replace:NO];
+    [GLStreamMenuOverlay setPendingSteamPage:0];
 
     // Find an existing saved host so we can reuse its certificate/MAC, or create a fresh one
     DataManager* dataMan = [[DataManager alloc] init];
@@ -759,6 +760,15 @@ static void GLResetDisplayMode(void) {
 
     [client fetchCapabilities:^(GLHostCapabilities* caps, NSString* error) {
         if (gen != self->_connectGeneration) return;
+
+        if (link.kind == GLTopShelfLinkDetails) {
+            // More Info: Big Picture with the game's page, nothing started.
+            if ([caps allowsSteamLibrary]) {
+                [GLStreamMenuOverlay setPendingSteamPage:link.appId];
+            }
+            startStream();
+            return;
+        }
 
         if (link.kind == GLTopShelfLinkOpen) {
             // The row showed "Open GameLink": say why, if it is still so.

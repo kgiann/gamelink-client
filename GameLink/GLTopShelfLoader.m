@@ -237,18 +237,31 @@ static const NSTimeInterval kArtTimeout = 4.0;
 
             // 3. Artwork not cached yet (it rarely changes).
             dispatch_group_t art = dispatch_group_create();
-            for (GLSteamGame* game in live.games) {
-                NSString* kind = game.posterArtKind;
-                if (kind == nil || [container hasArtForAppId:game.appId kind:kind]) {
-                    continue;
+            [live.games enumerateObjectsUsingBlock:^(GLSteamGame* game, NSUInteger index, BOOL* stop) {
+                NSMutableArray<NSString*>* kinds = [NSMutableArray array];
+                if (game.posterArtKind != nil) {
+                    [kinds addObject:game.posterArtKind];
                 }
-                dispatch_group_enter(art);
-                NSString* query = [NSString stringWithFormat:@"&appid=%ld&kind=%@", (long)game.appId, kind];
-                [self get:[self urlForPath:@"/gamelink/steam/art" query:query] session:session timeout:kArtTimeout completion:^(NSData* image) {
-                    [container saveArt:image appId:game.appId kind:kind];
-                    dispatch_group_leave(art);
-                }];
-            }
+                // The carousel shows only the first few games, with wide art.
+                if (container.topShelfStyle == GLTopShelfStyleCarousel && index < GLTopShelfCarouselCount) {
+                    for (NSString* wide in @[ GLSteamArtHero, GLSteamArtLogo ]) {
+                        if ([game.artKinds containsObject:wide]) {
+                            [kinds addObject:wide];
+                        }
+                    }
+                }
+                for (NSString* kind in kinds) {
+                    if ([container hasArtForAppId:game.appId kind:kind]) {
+                        continue;
+                    }
+                    dispatch_group_enter(art);
+                    NSString* query = [NSString stringWithFormat:@"&appid=%ld&kind=%@", (long)game.appId, kind];
+                    [self get:[self urlForPath:@"/gamelink/steam/art" query:query] session:session timeout:kArtTimeout completion:^(NSData* image) {
+                        [container saveArt:image appId:game.appId kind:kind];
+                        dispatch_group_leave(art);
+                    }];
+                }
+            }];
             dispatch_group_notify(art, queue, ^{
                 [session finishTasksAndInvalidate];
                 finish(live);

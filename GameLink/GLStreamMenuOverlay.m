@@ -440,6 +440,7 @@ static UIColor* GLDestructiveColor(void) {
 - (void)streamStarted {
     [self refreshCapabilities];
     [self startPendingSteamLaunch];
+    [self openPendingSteamPage];
 }
 
 #pragma mark Steam launch (Top Shelf)
@@ -447,6 +448,25 @@ static UIColor* GLDestructiveColor(void) {
 static NSInteger gPendingLaunchAppId;
 static NSString* gPendingLaunchName;
 static BOOL gPendingLaunchReplace;
+static NSInteger gPendingPageAppId;
+
++ (void)setPendingSteamPage:(NSInteger)appId {
+    gPendingPageAppId = appId;
+}
+
+- (void)openPendingSteamPage {
+    NSInteger appId = gPendingPageAppId;
+    gPendingPageAppId = 0;
+    if (appId == 0) {
+        return;
+    }
+    [_client openSteamPage:appId completion:^(NSInteger statusCode, NSString* error) {
+        if (statusCode != 200 && statusCode != 404) {
+            [self showBanner:[NSString stringWithFormat:@"The game's page could not be shown: %@", error ?: @"unexpected answer"]
+                       error:YES sticky:NO];
+        } // 404: an older host without the endpoint; Big Picture is shown as it is
+    }];
+}
 
 + (void)setPendingSteamLaunch:(NSInteger)appId name:(NSString*)name replace:(BOOL)replace {
     gPendingLaunchAppId = appId;

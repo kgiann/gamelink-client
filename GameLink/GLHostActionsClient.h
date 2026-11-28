@@ -29,6 +29,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)launchSteamApp:(NSInteger)appId replace:(BOOL)replace
             completion:(void (^)(GLSteamLaunchAnswer* answer, NSString* _Nullable error))completion;
 
+// Shows an installed game's page in Big Picture (GET /gamelink/steam/open).
+// statusCode is the host's (404 when the host does not have the endpoint).
+- (void)openSteamPage:(NSInteger)appId completion:(void (^)(NSInteger statusCode, NSString* _Nullable error))completion;
+
 @end
 
 NS_ASSUME_NONNULL_END

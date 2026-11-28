@@ -7,8 +7,9 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
 
 ### Top Shelf on the Apple TV
 - Was: GameLink's top-row tile was a static image; starting a particular game meant opening Big Picture first.
-- Now: a Top Shelf extension (`GameLink TV Top Shelf`) shows the host's installed Steam games as posters, the running
-  game first with a "NOW PLAYING"/"Continue" poster. It asks the host only while the row is shown and after a stream ends, and never
+- Now: a Top Shelf extension (`GameLink TV Top Shelf`) shows the host's Steam games, the running game first: by default
+  a carousel like the Apple TV app's (Steam hero art and logo placed as Steam does, Play or More Info), or posters
+  (Settings > Top Shelf). It asks the host only while the row is shown and after a stream ends, and never
   wakes g1: a 1.5 s `/serverinfo` probe, then status, library and new art. Asleep, it shows the cached library with the
   last running game still first (App Group `group.com.kgiann.GameLink`; client identity in the keychain under that
   group). Picking a game opens `gamelink://game?appid=`; the app wakes the host, then continues the running game, or

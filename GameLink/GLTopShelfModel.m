@@ -11,6 +11,8 @@
 
 NSString* const GLAppGroupIdentifier = @"group.com.kgiann.GameLink";
 
+const NSUInteger GLTopShelfCarouselCount = 8;
+
 NSString* const GLTopShelfMissingSetup = @"setup";
 NSString* const GLTopShelfMissingSteam = @"steam";
 NSString* const GLTopShelfMissingPermission = @"steam_library";
@@ -23,9 +25,17 @@ static const long long kMaxAppId = 4294967295LL;
 @implementation GLTopShelfLink
 
 + (NSURL*)urlForGame:(NSInteger)appId {
+    return [self urlWithHost:@"game" appId:appId];
+}
+
++ (NSURL*)urlForDetails:(NSInteger)appId {
+    return [self urlWithHost:@"details" appId:appId];
+}
+
++ (NSURL*)urlWithHost:(NSString*)host appId:(NSInteger)appId {
     NSURLComponents* c = [[NSURLComponents alloc] init];
     c.scheme = kScheme;
-    c.host = @"game";
+    c.host = host;
     c.queryItems = @[ [NSURLQueryItem queryItemWithName:@"appid" value:[NSString stringWithFormat:@"%ld", (long)appId]] ];
     return c.URL;
 }
@@ -54,7 +64,7 @@ static const long long kMaxAppId = 4294967295LL;
 
     GLTopShelfLink* link = [[GLTopShelfLink alloc] init];
     NSString* host = c.host.lowercaseString;
-    if ([host isEqualToString:@"game"]) {
+    if ([host isEqualToString:@"game"] || [host isEqualToString:@"details"]) {
         NSString* appId = query[@"appid"];
         NSCharacterSet* nonDigits = [[NSCharacterSet decimalDigitCharacterSet] invertedSet];
         if (appId.length == 0 || appId.length > 10 || [appId rangeOfCharacterFromSet:nonDigits].location != NSNotFound) {
@@ -64,7 +74,7 @@ static const long long kMaxAppId = 4294967295LL;
         if (value <= 0 || value > kMaxAppId) {
             return nil;
         }
-        link->_kind = GLTopShelfLinkGame;
+        link->_kind = [host isEqualToString:@"game"] ? GLTopShelfLinkGame : GLTopShelfLinkDetails;
         link->_appId = (NSInteger)value;
         return link;
     }
@@ -182,6 +192,7 @@ static NSString* const kLibraryKey = @"TopShelf.Library";
 static NSString* const kLibraryDateKey = @"TopShelf.LibraryDate";
 static NSString* const kRunningKey = @"TopShelf.RunningAppId";
 static NSString* const kMissingKey = @"TopShelf.Missing";
+static NSString* const kStyleKey = @"TopShelf.Style";
 
 static NSString* const kIdentityService = @"com.kgiann.GameLink.client-identity";
 static NSString* const kIdentityAccount = @"client.p12";
@@ -328,6 +339,14 @@ static NSString* const kIdentityAccount = @"client.p12";
     }
     [_defaults setObject:plist forKey:kLibraryKey];
     [_defaults setObject:date forKey:kLibraryDateKey];
+}
+
+- (GLTopShelfStyle)topShelfStyle {
+    return [_defaults integerForKey:kStyleKey] == GLTopShelfStylePosters ? GLTopShelfStylePosters : GLTopShelfStyleCarousel;
+}
+
+- (void)setTopShelfStyle:(GLTopShelfStyle)style {
+    [_defaults setInteger:style forKey:kStyleKey];
 }
 
 - (NSString*)lastMissing {

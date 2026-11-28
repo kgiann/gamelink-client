@@ -6,6 +6,9 @@
 #import "GLConnectionSettingsViewController.h"
 #import "GLControllerListViewController.h"
 #import "GLStreamMenuOverlay.h"
+#if TARGET_OS_TV
+#import "GLTopShelfBridge.h"
+#endif
 #import "DataManager.h"
 #import "TemporarySettings.h"
 
@@ -78,6 +81,7 @@ static const int bitratePresets[] = {
     UISegmentedControl* _audioOnPCToggle;
     UISegmentedControl* _statsToggle;
     UISegmentedControl* _menuHoldSelector;
+    UISegmentedControl* _topShelfSelector; // tvOS only
 #if !TARGET_OS_TV
     UISegmentedControl* _oscSelector;
     UISegmentedControl* _absoluteTouchToggle;
@@ -229,6 +233,9 @@ static const int bitratePresets[] = {
     _menuHoldSelector = [self appendRow:@"HOLD SELECT FOR THE STREAM MENU" items:@[@"Off", @"0.5 s", @"1 s", @"1.5 s", @"2 s"]];
     _audioOnPCToggle = [self appendToggleRow:@"PLAY AUDIO ON HOST PC"];
     _statsToggle = [self appendToggleRow:@"STATS OVERLAY"];
+#if TARGET_OS_TV
+    _topShelfSelector = [self appendRow:@"TOP SHELF" items:@[@"Carousel", @"Posters"]];
+#endif
 
 #if !TARGET_OS_TV
     // --- Touch/mouse options (iOS only) ---
@@ -349,6 +356,9 @@ static const int bitratePresets[] = {
     _audioOnPCToggle.selectedSegmentIndex       = [self boolPref:kGLPlayAudioOnPC fallback:settings.playAudioOnPC] ? 1 : 0;
     _statsToggle.selectedSegmentIndex           = [self boolPref:kGLStatsOverlay fallback:settings.statsOverlay] ? 1 : 0;
     _menuHoldSelector.selectedSegmentIndex      = [self menuHoldIndexForTime:[GLStreamMenuOverlay holdTime]];
+#if TARGET_OS_TV
+    _topShelfSelector.selectedSegmentIndex      = [GLTopShelfBridge topShelfStyle] == GLTopShelfStylePosters ? 1 : 0;
+#endif
 
 #if !TARGET_OS_TV
     NSInteger osc = [d objectForKey:kGLOnscreenControls] ? [d integerForKey:kGLOnscreenControls] : [settings.onscreenControls integerValue];
@@ -427,6 +437,11 @@ static const int bitratePresets[] = {
     if (_menuHoldSelector.selectedSegmentIndex >= 0) {
         [defaults setDouble:menuHoldTimes[_menuHoldSelector.selectedSegmentIndex] forKey:kGLMenuHoldTime];
     }
+#if TARGET_OS_TV
+    if (_topShelfSelector.selectedSegmentIndex >= 0) {
+        [GLTopShelfBridge setTopShelfStyle:_topShelfSelector.selectedSegmentIndex == 1 ? GLTopShelfStylePosters : GLTopShelfStyleCarousel];
+    }
+#endif
     [defaults synchronize];
 
     DataManager* dataMan = [[DataManager alloc] init];

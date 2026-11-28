@@ -33,6 +33,7 @@
 - (NSURLRequest*) newGameLinkStatusRequest;
 - (NSURLRequest*) newGameLinkActionRequest:(NSString*)actionId;
 - (NSURLRequest*) newGameLinkSteamLaunchRequest:(NSInteger)steamAppId replace:(BOOL)replace;
+- (NSURLRequest*) newGameLinkSteamOpenRequest:(NSInteger)steamAppId;
 - (void) executeRequestSynchronously:(HttpRequest*)request;
 
 @end

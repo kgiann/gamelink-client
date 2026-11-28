@@ -31,6 +31,10 @@ extern const NSTimeInterval kGLMenuHoldTimeDefault;
 // says how it goes.
 + (void)setPendingSteamLaunch:(NSInteger)appId name:(nullable NSString*)name replace:(BOOL)replace;
 
+// A game's Steam page to show in Big Picture once the next stream is up (the
+// carousel's More Info). Nothing is shown when the host lacks the endpoint.
++ (void)setPendingSteamPage:(NSInteger)appId;
+
 @end
 
 NS_ASSUME_NONNULL_END

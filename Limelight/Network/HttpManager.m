@@ -336,6 +336,17 @@
     return [self createRequestFromString:urlString timeout:(replace ? LONG_TIMEOUT_SEC : NORMAL_TIMEOUT_SEC)];
 }
 
+- (NSURLRequest*) newGameLinkSteamOpenRequest:(NSInteger)steamAppId {
+    if (![self ensureHttpsUrlPopulated:NO]) {
+        return nil;
+    }
+    
+    // Shows the game's page in Big Picture.
+    NSString* urlString = [NSString stringWithFormat:@"%@/gamelink/steam/open?uniqueid=%@&appid=%ld",
+                           _baseHTTPSURL, _uniqueId, (long)steamAppId];
+    return [self createRequestFromString:urlString timeout:NORMAL_TIMEOUT_SEC];
+}
+
 - (NSString*) bytesToHex:(NSData*)data {
     const unsigned char* bytes = [data bytes];
     NSMutableString *hex = [[NSMutableString alloc] init];

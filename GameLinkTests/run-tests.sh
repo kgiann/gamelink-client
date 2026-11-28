@@ -26,7 +26,7 @@ cat > "$OUT/GameLinkTests.xctest/Contents/Info.plist" <<PLIST
 PLIST
 
 xcrun clang -fobjc-arc -bundle -isysroot "$SDK" \
-    -F "$FRAMEWORKS" -framework XCTest -framework Foundation -framework Security -lxml2 \
+    -F "$FRAMEWORKS" -framework XCTest -framework Foundation -framework Security -framework CoreGraphics -lxml2 \
     -Wl,-rpath,"$FRAMEWORKS" \
     -I "$ROOT/Limelight/Input" -I "$ROOT/GameLink" \
     "$ROOT/Limelight/Input/SelectHoldTracker.m" \

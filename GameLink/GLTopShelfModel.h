@@ -21,6 +21,15 @@ NS_ASSUME_NONNULL_BEGIN
 // The App Group (and keychain access group) the app and the extension share.
 extern NSString* const GLAppGroupIdentifier;
 
+// Top Shelf styles (a setting in GameLink TV, kept in the App Group): the
+// carousel (one game at a time with its Steam art, like the Apple TV app;
+// the first GLTopShelfCarouselCount games) or the row of posters.
+typedef NS_ENUM(NSInteger, GLTopShelfStyle) {
+    GLTopShelfStyleCarousel = 0, // default
+    GLTopShelfStylePosters = 1,
+};
+extern const NSUInteger GLTopShelfCarouselCount;
+
 // Why Top Shelf shows "Open GameLink" instead of the games.
 extern NSString* const GLTopShelfMissingSetup;      // no paired host saved yet
 extern NSString* const GLTopShelfMissingSteam;      // host lacks the "steam" feature
@@ -30,7 +39,8 @@ extern NSString* const GLTopShelfMissingPermission; // this device lacks steam_l
 
 typedef NS_ENUM(NSInteger, GLTopShelfLinkKind) {
     GLTopShelfLinkOpen,  // gamelink://open[?missing=<reason>]
-    GLTopShelfLinkGame,  // gamelink://game?appid=<id>
+    GLTopShelfLinkGame,     // gamelink://game?appid=<id>: continue or start the game
+    GLTopShelfLinkDetails,  // gamelink://details?appid=<id>: the game's page in Big Picture
 };
 
 @interface GLTopShelfLink : NSObject
@@ -39,6 +49,7 @@ typedef NS_ENUM(NSInteger, GLTopShelfLinkKind) {
 @property (nonatomic, readonly, copy, nullable) NSString* missing; // open only
 
 + (NSURL*)urlForGame:(NSInteger)appId;
++ (NSURL*)urlForDetails:(NSInteger)appId;
 + (NSURL*)urlForOpenWithMissing:(nullable NSString*)missing;
 
 // nil for any other scheme, host, or an invalid app id.
@@ -104,6 +115,9 @@ typedef NS_ENUM(NSInteger, GLTopShelfLinkKind) {
 @property (nonatomic, readonly) NSInteger cachedRunningAppId;
 @property (nonatomic, readonly, nullable) NSDate* cachedLibraryDate;
 - (void)saveLibrary:(NSArray<GLSteamGame*>*)games runningAppId:(NSInteger)runningAppId date:(NSDate*)date;
+
+// The Top Shelf style the user chose.
+@property (nonatomic) GLTopShelfStyle topShelfStyle;
 
 // The last reason the host gave no library (nil when it did).
 @property (nonatomic, readonly, nullable) NSString* lastMissing;

@@ -121,6 +121,65 @@ static GLHostStatus* Status(NSInteger steamAppId, NSString* name) {
     XCTAssertEqualObjects(Ids(games), @[ @4294967295 ]);
 }
 
+#pragma mark Logo position
+
+- (void)testLogoPositionParsing {
+    NSArray<GLSteamGame*>* games = [GLSteamLibrary gamesFromXML:XML(
+        @"<root status_code=\"200\">"
+        @"<app><id>990080</id><name>Hogwarts Legacy</name><logo_pinned>CenterCenter</logo_pinned>"
+        @"<logo_width_pct>30.5</logo_width_pct><logo_height_pct>45</logo_height_pct></app>"
+        @"<app><id>1118310</id><name>RetroArch</name><logo_pinned>BottomLeft</logo_pinned>"
+        @"<logo_width_pct>20</logo_width_pct><logo_height_pct>100</logo_height_pct></app>"
+        @"<app><id>1</id><name>Unknown anchor</name><logo_pinned>Sideways</logo_pinned>"
+        @"<logo_width_pct>20</logo_width_pct><logo_height_pct>20</logo_height_pct></app>"
+        @"<app><id>2</id><name>Too wide</name><logo_pinned>UpperLeft</logo_pinned>"
+        @"<logo_width_pct>120</logo_width_pct><logo_height_pct>20</logo_height_pct></app>"
+        @"<app><id>3</id><name>None</name></app>"
+        @"</root>")];
+    XCTAssertEqualObjects(games[0].logoPosition.pinned, @"CenterCenter");
+    XCTAssertEqual(games[0].logoPosition.widthPct, 30.5);
+    XCTAssertEqual(games[0].logoPosition.heightPct, 45);
+    XCTAssertEqualObjects(games[1].logoPosition.pinned, @"BottomLeft");
+    XCTAssertNil(games[2].logoPosition);
+    XCTAssertNil(games[3].logoPosition);
+    XCTAssertNil(games[4].logoPosition);
+
+    // Kept in the cache and through gameWithRunning:.
+    GLSteamGame* cached = [GLSteamGame gameFromPlist:games[0].plist];
+    XCTAssertEqualObjects(cached.logoPosition, games[0].logoPosition);
+    XCTAssertEqualObjects([games[1] gameWithRunning:YES].logoPosition, games[1].logoPosition);
+}
+
+- (void)testLogoPlacement {
+    CGRect hero = CGRectMake(0, 0, 1920, 620);
+    CGSize wide = CGSizeMake(800, 200); // 4:1 logo
+    // Centred: box 960x310 inside the inset hero, logo 960x240 centred in it.
+    CGRect centre = [[GLSteamLogoPosition positionWithPinned:@"CenterCenter" widthPct:50 heightPct:50] rectForLogoSize:wide inHero:hero];
+    XCTAssertEqualWithAccuracy(CGRectGetMidX(centre), 960, 0.5);
+    XCTAssertEqualWithAccuracy(CGRectGetMidY(centre), 310, 0.5);
+    XCTAssertEqualWithAccuracy(centre.size.width, 960, 0.5);
+
+    // Bottom-left: against the inset's left and bottom edges.
+    CGRect bottomLeft = [[GLSteamLogoPosition positionWithPinned:@"BottomLeft" widthPct:25 heightPct:100] rectForLogoSize:wide inHero:hero];
+    XCTAssertEqualWithAccuracy(bottomLeft.origin.x, 1920 * 0.03, 0.5);
+    XCTAssertEqualWithAccuracy(CGRectGetMaxY(bottomLeft), 620 - 620 * 0.06, 0.5);
+    XCTAssertEqualWithAccuracy(bottomLeft.size.width, 480, 0.5);
+
+    // Upper-centre: top edge of the inset, centred horizontally.
+    CGRect upper = [[GLSteamLogoPosition positionWithPinned:@"UpperCenter" widthPct:30 heightPct:30] rectForLogoSize:wide inHero:hero];
+    XCTAssertEqualWithAccuracy(upper.origin.y, 620 * 0.06, 0.5);
+    XCTAssertEqualWithAccuracy(CGRectGetMidX(upper), 960, 0.5);
+
+    // A tall logo is limited by the box height.
+    CGRect tall = [[GLSteamLogoPosition positionWithPinned:@"UpperLeft" widthPct:40 heightPct:40] rectForLogoSize:CGSizeMake(100, 100) inHero:hero];
+    XCTAssertEqualWithAccuracy(tall.size.height, 248, 0.5);
+
+    // Default: left, middle.
+    CGRect fallback = [GLSteamLogoPosition defaultRectForLogoSize:wide inHero:hero];
+    XCTAssertEqualWithAccuracy(fallback.origin.x, 1920 * 0.04, 0.5);
+    XCTAssertEqualWithAccuracy(CGRectGetMidY(fallback), 310, 0.5);
+}
+
 #pragma mark Ordering
 
 - (void)testOrderRunningFirstThenRecentThenName {
@@ -301,6 +360,12 @@ static GLHostStatus* Status(NSInteger steamAppId, NSString* name) {
     [c saveLastMissing:nil];
     XCTAssertNil(c.lastMissing);
 
+    XCTAssertEqual(c.topShelfStyle, GLTopShelfStyleCarousel, @"carousel by default");
+    c.topShelfStyle = GLTopShelfStylePosters;
+    XCTAssertEqual([self container].topShelfStyle, GLTopShelfStylePosters);
+    c.topShelfStyle = GLTopShelfStyleCarousel;
+    XCTAssertEqual([self container].topShelfStyle, GLTopShelfStyleCarousel);
+
     XCTAssertNil(c.clientIdentityP12, @"no keychain without an access group");
     XCTAssertFalse([c saveClientIdentityP12:cert]);
 }
@@ -361,6 +426,15 @@ static GLHostStatus* Status(NSInteger steamAppId, NSString* name) {
     XCTAssertEqual(link.kind, GLTopShelfLinkGame);
     XCTAssertEqual(link.appId, 367520);
     XCTAssertEqual([GLTopShelfLink linkFromURL:[GLTopShelfLink urlForGame:4294967295]].appId, 4294967295);
+}
+
+- (void)testDetailsLinkRoundTrip {
+    NSURL* url = [GLTopShelfLink urlForDetails:1091500];
+    XCTAssertEqualObjects(url.absoluteString, @"gamelink://details?appid=1091500");
+    GLTopShelfLink* link = [GLTopShelfLink linkFromURL:url];
+    XCTAssertEqual(link.kind, GLTopShelfLinkDetails);
+    XCTAssertEqual(link.appId, 1091500);
+    XCTAssertNil([GLTopShelfLink linkFromURL:[NSURL URLWithString:@"gamelink://details?appid=0"]]);
 }
 
 - (void)testOpenLinkRoundTrip {
