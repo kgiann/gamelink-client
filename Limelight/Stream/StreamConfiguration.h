@@ -31,5 +31,9 @@
 @property BOOL multiController;
 @property BOOL useFramePacing;
 @property NSData* serverCert;
+// GameLink: a Steam game is launched right after this stream starts (Top
+// Shelf pick), so the host skips restarting Big Picture (and its startup
+// movie). Sent as gamelinkDirectLaunch=1; other hosts ignore it.
+@property BOOL gameLinkDirectLaunch;
 
 @end

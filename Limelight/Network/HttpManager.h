@@ -32,6 +32,7 @@
 // GameLink host actions API (paired HTTPS server, client certificate)
 - (NSURLRequest*) newGameLinkStatusRequest;
 - (NSURLRequest*) newGameLinkActionRequest:(NSString*)actionId;
+- (NSURLRequest*) newGameLinkSteamLaunchRequest:(NSInteger)steamAppId replace:(BOOL)replace;
 - (void) executeRequestSynchronously:(HttpRequest*)request;
 
 @end

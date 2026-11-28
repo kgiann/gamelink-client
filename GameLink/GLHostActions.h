@@ -19,6 +19,8 @@ extern NSString* const GLHostActionCancelSleep;
 extern NSString* const GLHostActionQuitGame;
 extern NSString* const GLHostActionFocusSteam;
 extern NSString* const GLHostActionCloseWindow;
+extern NSString* const GLHostActionSteamLibrary; // permission for /gamelink/steam/library and /art
+extern NSString* const GLHostActionSteamLaunch;  // permission for /gamelink/steam/launch
 
 @class GLHostAnswer;
 
@@ -26,6 +28,7 @@ extern NSString* const GLHostActionCloseWindow;
 @interface GLHostCapabilities : NSObject
 @property (nonatomic, readonly) BOOL isGameLinkHost;     // has GameLinkVersion
 @property (nonatomic, readonly) BOOL actionsEnabled;     // GameLinkFeatures lists "actions"
+@property (nonatomic, readonly) BOOL steamEnabled;       // GameLinkFeatures lists "steam" (library, art, launch)
 @property (nonatomic, readonly) NSSet<NSString*>* permittedActions; // GameLinkActions for this client
 
 + (instancetype)capabilitiesFromServerInfo:(NSData*)xml;
@@ -33,6 +36,10 @@ extern NSString* const GLHostActionCloseWindow;
 
 // The host serves the action and lets this client run it.
 - (BOOL)allows:(NSString*)action;
+// The host serves the Steam endpoints and lets this client read the library
+// (steam_library) or launch games (steam_launch).
+- (BOOL)allowsSteamLibrary;
+- (BOOL)allowsSteamLaunch;
 @end
 
 // The parts of a GameStream-style answer: <root status_code=".." status_message="..">.
@@ -61,9 +68,11 @@ extern NSString* const GLHostActionCloseWindow;
 @property (nonatomic, readonly, copy) NSString* foregroundProcess; // its executable
 @property (nonatomic, readonly) BOOL sleepPending;
 @property (nonatomic, readonly) NSInteger sleepIn;                 // seconds, -1 when not pending
-@property (nonatomic, readonly, copy) NSString* quitState;         // idle | closing | killing
+@property (nonatomic, readonly, copy) NSString* quitState;         // idle | closing | killing | launching
 @property (nonatomic, readonly, copy) NSString* quitResult;        // closed | killed | no_game | failed | ""
 @property (nonatomic, readonly) NSArray<NSString*>* clients;
+@property (nonatomic, readonly) BOOL steamRunning;                 // the console user's Steam client runs
+@property (nonatomic, readonly) BOOL bigPicture;                   // Big Picture is the window in front
 
 + (nullable instancetype)statusFromAnswer:(GLHostAnswer*)answer;
 

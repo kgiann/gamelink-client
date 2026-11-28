@@ -1,6 +1,7 @@
 #!/bin/sh
 # Builds and runs the GameLink unit tests on the Mac: the parts that need no
-# UIKit or device (hold-Select timing, host actions parsing). The Xcode project
+# UIKit or device (hold-Select timing, host actions parsing, the Top Shelf
+# model: Steam library, ordering, cache, links). The Xcode project
 # has no test target, so this compiles an XCTest bundle with clang directly.
 #
 #   GameLinkTests/run-tests.sh
@@ -25,13 +26,17 @@ cat > "$OUT/GameLinkTests.xctest/Contents/Info.plist" <<PLIST
 PLIST
 
 xcrun clang -fobjc-arc -bundle -isysroot "$SDK" \
-    -F "$FRAMEWORKS" -framework XCTest -framework Foundation -lxml2 \
+    -F "$FRAMEWORKS" -framework XCTest -framework Foundation -framework Security -lxml2 \
     -Wl,-rpath,"$FRAMEWORKS" \
     -I "$ROOT/Limelight/Input" -I "$ROOT/GameLink" \
     "$ROOT/Limelight/Input/SelectHoldTracker.m" \
     "$ROOT/GameLink/GLHostActions.m" \
+    "$ROOT/GameLink/GLSteamLibrary.m" \
+    "$ROOT/GameLink/GLTopShelfModel.m" \
+    "$ROOT/GameLink/GLTopShelfLoader.m" \
     "$ROOT/GameLinkTests/SelectHoldTrackerTests.m" \
     "$ROOT/GameLinkTests/GLHostActionsTests.m" \
+    "$ROOT/GameLinkTests/GLTopShelfTests.m" \
     -o "$OUT/GameLinkTests.xctest/Contents/MacOS/GameLinkTests"
 
 xcrun xctest "$OUT/GameLinkTests.xctest"

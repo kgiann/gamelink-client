@@ -269,7 +269,7 @@
     // indicated by a negative version in the last field.
     int fps = (config.frameRate > 60 && ![config.appVersion containsString:@".-"]) ? 0 : config.frameRate;
     
-    NSString* urlString = [NSString stringWithFormat:@"%@/%@?uniqueid=%@&appid=%@&mode=%dx%dx%d&additionalStates=1&sops=%d&rikey=%@&rikeyid=%d%@&localAudioPlayMode=%d&surroundAudioInfo=%d&remoteControllersBitmap=%d&gcmap=%d&gcpersist=%d%s",
+    NSString* urlString = [NSString stringWithFormat:@"%@/%@?uniqueid=%@&appid=%@&mode=%dx%dx%d&additionalStates=1&sops=%d&rikey=%@&rikeyid=%d%@&localAudioPlayMode=%d&surroundAudioInfo=%d&remoteControllersBitmap=%d&gcmap=%d&gcpersist=%d%@%s",
                            _baseHTTPSURL, verb, _uniqueId,
                            config.appID,
                            config.width, config.height, fps,
@@ -280,6 +280,7 @@
                            SURROUNDAUDIOINFO_FROM_AUDIO_CONFIGURATION(config.audioConfiguration),
                            config.gamepadMask, config.gamepadMask,
                            !config.multiController ? 1 : 0,
+                           config.gameLinkDirectLaunch ? @"&gamelinkDirectLaunch=1" : @"",
                            LiGetLaunchUrlQueryParameters()];
     Log(LOG_I, @"Requesting: %@", urlString);
     // This blocks while the app is launching
@@ -321,6 +322,18 @@
     NSString* escapedId = [actionId stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]];
     NSString* urlString = [NSString stringWithFormat:@"%@/gamelink/action?uniqueid=%@&id=%@", _baseHTTPSURL, _uniqueId, escapedId];
     return [self createRequestFromString:urlString timeout:NORMAL_TIMEOUT_SEC];
+}
+
+- (NSURLRequest*) newGameLinkSteamLaunchRequest:(NSInteger)steamAppId replace:(BOOL)replace {
+    if (![self ensureHttpsUrlPopulated:NO]) {
+        return nil;
+    }
+    
+    // replace=1 makes the host quit the running game first, which can take
+    // up to its quit timeout plus Steam clearing the old game.
+    NSString* urlString = [NSString stringWithFormat:@"%@/gamelink/steam/launch?uniqueid=%@&appid=%ld%@",
+                           _baseHTTPSURL, _uniqueId, (long)steamAppId, replace ? @"&replace=1" : @""];
+    return [self createRequestFromString:urlString timeout:(replace ? LONG_TIMEOUT_SEC : NORMAL_TIMEOUT_SEC)];
 }
 
 - (NSString*) bytesToHex:(NSData*)data {

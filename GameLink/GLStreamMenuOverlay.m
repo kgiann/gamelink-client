@@ -9,6 +9,11 @@
 
 #include "Limelight.h"
 
+#if TARGET_OS_TV
+#import "GLTopShelfModel.h"
+#import "GLSteamLibrary.h"
+#endif
+
 NSString* const kGLMenuHoldTime = @"GLMenuHoldTime";
 const NSTimeInterval kGLMenuHoldTimeDefault = 1.0;
 
@@ -49,6 +54,36 @@ static UIColor* GLWarningColor(void) {
 static UIColor* GLDestructiveColor(void) {
     return [UIColor colorWithRed:1.0 green:0.42 blue:0.40 alpha:1.0];
 }
+
+#pragma mark - Banner
+
+// A label with room around its text, for the banner over the stream.
+@interface GLPaddedLabel : UILabel
+@end
+
+@implementation GLPaddedLabel
+
+- (UIEdgeInsets)insets {
+    return GLIsTV() ? UIEdgeInsetsMake(18, 36, 18, 36) : UIEdgeInsetsMake(8, 16, 8, 16);
+}
+
+- (void)drawTextInRect:(CGRect)rect {
+    [super drawTextInRect:UIEdgeInsetsInsetRect(rect, [self insets])];
+}
+
+- (CGSize)intrinsicContentSize {
+    CGSize size = [super intrinsicContentSize];
+    UIEdgeInsets i = [self insets];
+    return CGSizeMake(size.width + i.left + i.right, size.height + i.top + i.bottom);
+}
+
+- (CGRect)textRectForBounds:(CGRect)bounds limitedToNumberOfLines:(NSInteger)numberOfLines {
+    UIEdgeInsets i = [self insets];
+    CGRect text = [super textRectForBounds:UIEdgeInsetsInsetRect(bounds, i) limitedToNumberOfLines:numberOfLines];
+    return UIEdgeInsetsInsetRect(text, UIEdgeInsetsMake(-i.top, -i.left, -i.bottom, -i.right));
+}
+
+@end
 
 #pragma mark - Hold ring
 
@@ -368,6 +403,11 @@ static UIColor* GLDestructiveColor(void) {
     NSTimer* _statusTimer;
     NSInteger _quitPolls;
     NSUInteger _openGeneration;
+    UILabel* _bannerLabel;
+    NSUInteger _bannerGeneration;
+    UIView* _coverView;
+    UILabel* _coverDetail;
+    NSUInteger _coverGeneration;
 }
 
 + (NSTimeInterval)holdTime {
@@ -399,6 +439,245 @@ static UIColor* GLDestructiveColor(void) {
 
 - (void)streamStarted {
     [self refreshCapabilities];
+    [self startPendingSteamLaunch];
+}
+
+#pragma mark Steam launch (Top Shelf)
+
+static NSInteger gPendingLaunchAppId;
+static NSString* gPendingLaunchName;
+static BOOL gPendingLaunchReplace;
+
++ (void)setPendingSteamLaunch:(NSInteger)appId name:(NSString*)name replace:(BOOL)replace {
+    gPendingLaunchAppId = appId;
+    gPendingLaunchName = [name copy];
+    gPendingLaunchReplace = replace;
+}
+
+- (void)startPendingSteamLaunch {
+    NSInteger appId = gPendingLaunchAppId;
+    NSString* name = gPendingLaunchName.length > 0 ? gPendingLaunchName : @"the game";
+    BOOL replace = gPendingLaunchReplace;
+    gPendingLaunchAppId = 0;
+    gPendingLaunchName = nil;
+    if (appId == 0) {
+        return;
+    }
+    // Cover the stream until the game is in front: closing one game and
+    // starting another passes through Big Picture and the bare desktop.
+    [self showLaunchCover:appId name:name];
+    [_client launchSteamApp:appId replace:replace completion:^(GLSteamLaunchAnswer* answer, NSString* error) {
+        if ([answer.result isEqualToString:@"already_running"]) {
+            [self hideLaunchCoverAfter:0];
+            return;
+        }
+        if (answer.anotherGameRunning) {
+            NSString* other = answer.gameName.length > 0 ? answer.gameName : @"Another game";
+            [self hideLaunchCoverAfter:0];
+            [self showBanner:[NSString stringWithFormat:@"%@ is running, so %@ was not started. Quit it from the menu (hold Select) first.", other, name]
+                       error:YES sticky:NO];
+            return;
+        }
+        if (error != nil || answer.result.length == 0) {
+            [self hideLaunchCoverAfter:0];
+            [self showBanner:[NSString stringWithFormat:@"%@ did not start: %@", name, error ?: @"unexpected answer"] error:YES sticky:NO];
+            return;
+        }
+        [self pollLaunchOf:appId name:name attempt:0 inFrontSince:0];
+    }];
+}
+
+// The new game's own window is in front, not Big Picture, Steam or the desktop.
+static BOOL GLGameWindowInFront(GLHostStatus* status) {
+    NSString* process = status.foregroundProcess.lowercaseString;
+    return !status.bigPicture && process.length > 0 && ![process hasPrefix:@"explorer"] && ![process hasPrefix:@"steam"];
+}
+
+// Steam sets the running app id a few seconds after the launch (minutes when
+// it updates the game first); quit_state shows a replace in progress. The
+// cover lifts once the game's window has been in front for a moment, or after
+// kCoverLimit seconds (a game Steam updates first: Big Picture shows the
+// download).
+- (void)pollLaunchOf:(NSInteger)appId name:(NSString*)name attempt:(NSInteger)attempt inFrontSince:(NSInteger)inFrontSince {
+    static const NSInteger kLaunchPollLimit = 90;
+    static const NSInteger kCoverLimit = 45;
+    static const NSInteger kSettle = 2; // polls the window must stay in front
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (self->_viewController == nil) {
+            return; // stream gone
+        }
+        [self->_client fetchStatus:^(GLHostStatus* status, NSString* error) {
+            if ([status.quitResult isEqualToString:@"failed"] && !status.quitInProgress) {
+                [self hideLaunchCoverAfter:0];
+                [self showBanner:@"The running game could not be closed, so nothing was started." error:YES sticky:NO];
+                return;
+            }
+            BOOL started = status.steamAppId == appId;
+            // 1-based poll number since which the game's window is in front, 0 = not.
+            NSInteger since = (started && GLGameWindowInFront(status)) ? (inFrontSince ?: attempt + 1) : 0;
+            if (since != 0 && attempt + 1 - since >= kSettle) {
+                [self hideLaunchCoverAfter:0.3];
+                return;
+            }
+            if (attempt + 1 >= kLaunchPollLimit) {
+                [self hideLaunchCoverAfter:0];
+                if (!started) {
+                    [self showBanner:[NSString stringWithFormat:@"%@ has not started yet. Steam may be updating it.", name] error:NO sticky:NO];
+                }
+                return;
+            }
+            if (attempt + 1 == kCoverLimit && self->_coverView != nil) {
+                [self hideLaunchCoverAfter:0];
+                [self showBanner:[NSString stringWithFormat:@"Still starting %@…", name] error:NO sticky:NO];
+            } else if (status.quitInProgress) {
+                [self setLaunchCoverDetail:@"Closing the other game…"];
+            } else if (started) {
+                [self setLaunchCoverDetail:@"Almost there…"];
+            } else if (attempt >= 8) {
+                [self setLaunchCoverDetail:@"Waiting for Steam…"];
+            }
+            [self pollLaunchOf:appId name:name attempt:attempt + 1 inFrontSince:since];
+        }];
+    });
+}
+
+#pragma mark Launch cover
+
+- (void)showLaunchCover:(NSInteger)appId name:(NSString*)name {
+    UIView* host = _viewController.view;
+    if (host == nil) {
+        return;
+    }
+    [_coverView removeFromSuperview];
+    _coverGeneration++;
+
+    UIView* cover = [[UIView alloc] init];
+    cover.backgroundColor = UIColor.blackColor;
+    cover.translatesAutoresizingMaskIntoConstraints = NO;
+    cover.userInteractionEnabled = NO; // the menu and the stream keep their input
+
+    UIImage* art = nil;
+#if TARGET_OS_TV
+    GLSharedContainer* container = [GLSharedContainer sharedContainer];
+    if ([container hasArtForAppId:appId kind:GLSteamArtPortrait]) {
+        art = [UIImage imageWithContentsOfFile:[container artURLForAppId:appId kind:GLSteamArtPortrait].path];
+    }
+#endif
+    UIImageView* poster = [[UIImageView alloc] initWithImage:art];
+    poster.contentMode = UIViewContentModeScaleAspectFill;
+    poster.clipsToBounds = YES;
+    poster.layer.cornerRadius = GLIsTV() ? 16 : 10;
+    poster.hidden = art == nil;
+
+    UILabel* title = [[UILabel alloc] init];
+    title.text = [NSString stringWithFormat:@"Starting %@", name];
+    title.textColor = UIColor.whiteColor;
+    title.font = GLFont(48, 24, UIFontWeightBold);
+    title.textAlignment = NSTextAlignmentCenter;
+    title.numberOfLines = 2;
+
+    UILabel* detail = [[UILabel alloc] init];
+    detail.textColor = [UIColor colorWithWhite:0.7 alpha:1];
+    detail.font = GLFont(30, 15, UIFontWeightRegular);
+    detail.textAlignment = NSTextAlignmentCenter;
+    detail.text = @" ";
+
+    UIActivityIndicatorView* spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
+    spinner.color = UIColor.whiteColor;
+    [spinner startAnimating];
+
+    UIStackView* stack = [[UIStackView alloc] initWithArrangedSubviews:@[ poster, title, spinner, detail ]];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.alignment = UIStackViewAlignmentCenter;
+    stack.spacing = GLIsTV() ? 36 : 16;
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [cover addSubview:stack];
+    [host addSubview:cover];
+
+    CGFloat posterHeight = GLIsTV() ? 450 : 220;
+    [NSLayoutConstraint activateConstraints:@[
+        [cover.topAnchor constraintEqualToAnchor:host.topAnchor],
+        [cover.bottomAnchor constraintEqualToAnchor:host.bottomAnchor],
+        [cover.leadingAnchor constraintEqualToAnchor:host.leadingAnchor],
+        [cover.trailingAnchor constraintEqualToAnchor:host.trailingAnchor],
+        [stack.centerXAnchor constraintEqualToAnchor:cover.centerXAnchor],
+        [stack.centerYAnchor constraintEqualToAnchor:cover.centerYAnchor],
+        [stack.widthAnchor constraintLessThanOrEqualToAnchor:cover.widthAnchor multiplier:0.8],
+        [poster.heightAnchor constraintEqualToConstant:posterHeight],
+        [poster.widthAnchor constraintEqualToConstant:posterHeight * 2 / 3],
+    ]];
+    _coverView = cover;
+    _coverDetail = detail;
+    [_bannerLabel removeFromSuperview];
+    _bannerLabel = nil;
+    [self bringOverlaysToFront];
+}
+
+- (void)setLaunchCoverDetail:(NSString*)text {
+    _coverDetail.text = text;
+}
+
+- (void)hideLaunchCoverAfter:(NSTimeInterval)delay {
+    UIView* cover = _coverView;
+    if (cover == nil) {
+        return;
+    }
+    NSUInteger generation = _coverGeneration;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (generation != self->_coverGeneration) {
+            return;
+        }
+        self->_coverView = nil;
+        self->_coverDetail = nil;
+        [UIView animateWithDuration:0.5 animations:^{
+            cover.alpha = 0;
+        } completion:^(BOOL finished) {
+            [cover removeFromSuperview];
+        }];
+    });
+}
+
+// The menu, the hold ring and banners stay above the cover.
+- (void)bringOverlaysToFront {
+    UIView* host = _viewController.view;
+    if (_backdrop.superview == host) [host bringSubviewToFront:_backdrop];
+    if (_panel.superview == host) [host bringSubviewToFront:_panel];
+    if (_holdView.superview == host) [host bringSubviewToFront:_holdView];
+}
+
+- (void)showBanner:(NSString*)text error:(BOOL)error sticky:(BOOL)sticky {
+    UIView* host = _viewController.view;
+    if (host == nil) {
+        return;
+    }
+    if (_bannerLabel == nil) {
+        _bannerLabel = [[GLPaddedLabel alloc] init];
+        _bannerLabel.numberOfLines = 2;
+        _bannerLabel.textAlignment = NSTextAlignmentCenter;
+        _bannerLabel.textColor = UIColor.whiteColor;
+        _bannerLabel.font = GLFont(30, 15, UIFontWeightSemibold);
+        _bannerLabel.layer.cornerRadius = GLIsTV() ? 18 : 10;
+        _bannerLabel.layer.masksToBounds = YES;
+        _bannerLabel.translatesAutoresizingMaskIntoConstraints = NO;
+        [host addSubview:_bannerLabel];
+        [NSLayoutConstraint activateConstraints:@[
+            [_bannerLabel.centerXAnchor constraintEqualToAnchor:host.centerXAnchor],
+            [_bannerLabel.topAnchor constraintEqualToAnchor:host.safeAreaLayoutGuide.topAnchor constant:(GLIsTV() ? 40 : 12)],
+            [_bannerLabel.widthAnchor constraintLessThanOrEqualToAnchor:host.widthAnchor multiplier:0.7],
+        ]];
+    }
+    [host bringSubviewToFront:_bannerLabel];
+    _bannerLabel.text = text;
+    _bannerLabel.backgroundColor = error ? [GLDestructiveColor() colorWithAlphaComponent:0.9] : [UIColor colorWithWhite:0.1 alpha:0.85];
+    _bannerLabel.alpha = 1;
+    NSUInteger generation = ++_bannerGeneration;
+    if (!sticky) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((error ? 8 : 4) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (generation == self->_bannerGeneration) {
+                [UIView animateWithDuration:0.4 animations:^{ self->_bannerLabel.alpha = 0; }];
+            }
+        });
+    }
 }
 
 #pragma mark Hold ring

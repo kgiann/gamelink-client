@@ -78,4 +78,12 @@
     }];
 }
 
+- (void)launchSteamApp:(NSInteger)appId replace:(BOOL)replace completion:(void (^)(GLSteamLaunchAnswer*, NSString*))completion {
+    [self perform:^NSURLRequest*(HttpManager* manager) {
+        return [manager newGameLinkSteamLaunchRequest:appId replace:replace];
+    } completion:^(GLHostAnswer* answer, NSString* error) {
+        completion([GLSteamLaunchAnswer answerFromHostAnswer:answer], error);
+    }];
+}
+
 @end

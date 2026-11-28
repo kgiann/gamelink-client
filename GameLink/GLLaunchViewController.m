@@ -23,6 +23,13 @@
 #import "DiscoveryWorker.h"
 #import "WakeOnLanManager.h"
 #import "ControllerSupport.h"
+#import "GLHostActionsClient.h"
+#import "GLStreamMenuOverlay.h"
+
+#if TARGET_OS_TV
+#import "GLTopShelfModel.h"
+#import "GLTopShelfBridge.h"
+#endif
 
 #import <VideoToolbox/VideoToolbox.h>
 #import <AVFoundation/AVFoundation.h>
@@ -127,6 +134,13 @@ static void GLResetDisplayMode(void) {
     BOOL                      _connecting;
     NSInteger                 _connectGeneration;
     NSInteger                 _pendingPairGen;
+
+#if TARGET_OS_TV
+    // A Top Shelf pick waiting for the connection, and the question asked
+    // about it (dismissed if the connection is cancelled).
+    GLTopShelfLink*           _pendingLink;
+    UIAlertController*        _choiceAlert;
+#endif
 }
 
 #pragma mark - View Lifecycle
@@ -184,6 +198,15 @@ static void GLResetDisplayMode(void) {
                                              selector: @selector(applicationDidEnterBackground:)
                                                  name: UIApplicationDidEnterBackgroundNotification
                                                object: nil];
+
+#if TARGET_OS_TV
+    // Opened from a Top Shelf item (now, or while the view was loading).
+    [[NSNotificationCenter defaultCenter] addObserver: self
+                                             selector: @selector(takeTopShelfLink)
+                                                 name: GLTopShelfLinkNotification
+                                               object: nil];
+    [self takeTopShelfLink];
+#endif
 }
 
 - (void)dealloc {
@@ -200,6 +223,11 @@ static void GLResetDisplayMode(void) {
     if (_streamingState == GLStreamingStateActive) {
         _streamingState = GLStreamingStateInactive;
         [self showStreamEndedState];
+#if TARGET_OS_TV
+        // The host is still awake (it sleeps a while after the last client
+        // leaves): show what is running now on the Top Shelf.
+        [GLTopShelfBridge refreshAfterStreamEnded];
+#endif
     }
 }
 
@@ -396,6 +424,10 @@ static void GLResetDisplayMode(void) {
     [self updateUI:GLStateConnecting status:@"Connecting…" detail:hostAddress];
     GLPreSwitchDisplayMode();
 
+    // A game launch left over from an attempt that never streamed must not
+    // fire on this stream; a Top Shelf pick sets a new one below.
+    [GLStreamMenuOverlay setPendingSteamLaunch:0 name:nil replace:NO];
+
     // Find an existing saved host so we can reuse its certificate/MAC, or create a fresh one
     DataManager* dataMan = [[DataManager alloc] init];
     NSArray* savedHosts = [dataMan getHosts];
@@ -514,11 +546,26 @@ static void GLResetDisplayMode(void) {
 
         [self prepareStreamConfigForApp:appToStream];
 
+#if TARGET_OS_TV
+        // Keep the Top Shelf extension able to reach this host.
+        [GLTopShelfBridge publishHost:host];
+#endif
+
         dispatch_async(dispatch_get_main_queue(), ^{
             if (gen != self->_connectGeneration) return; // cancelled just before launch
-            self->_connecting = NO;
-            self->_streamingState = GLStreamingStateActive;
-            [self performSegueWithIdentifier:@"createStreamFrame" sender:nil];
+            void (^startStream)(void) = ^{
+                if (gen != self->_connectGeneration) return; // cancelled while asking
+                self->_connecting = NO;
+                self->_streamingState = GLStreamingStateActive;
+                [self performSegueWithIdentifier:@"createStreamFrame" sender:nil];
+            };
+#if TARGET_OS_TV
+            GLTopShelfLink* link = self->_pendingLink;
+            self->_pendingLink = nil;
+            [self resolveTopShelfLink:link generation:gen then:startStream];
+#else
+            startStream();
+#endif
         });
     });
 }
@@ -647,7 +694,158 @@ static void GLResetDisplayMode(void) {
 
     Log(LOG_I, @"GameLink backgrounded -- leaving host app running, will resume on return");
     _streamingState = GLStreamingStateSuspended;
+#if TARGET_OS_TV
+    // Home pressed mid-game ends the stream, and the home screen with this
+    // app's Top Shelf row is next. The host is awake for a little longer.
+    [GLTopShelfBridge refreshAfterStreamEnded];
+#endif
 }
+
+#pragma mark - Top Shelf
+
+#if TARGET_OS_TV
+
+// Takes the link a Top Shelf item opened the app with. The connection it needs
+// starts when the app becomes active (or now, if it already is); the link is
+// acted on once the host is online and paired.
+- (void)takeTopShelfLink {
+    GLTopShelfLink* link = [GLTopShelfBridge takePendingLink];
+    if (link == nil) {
+        return;
+    }
+    _pendingLink = link;
+
+    if (self.isViewLoaded && self.view.window != nil &&
+        UIApplication.sharedApplication.applicationState == UIApplicationStateActive) {
+        _streamingState = GLStreamingStateInactive;
+        [self startConnection];
+    } else {
+        _streamingState = GLStreamingStateSuspended; // applicationDidBecomeActive connects
+    }
+}
+
+- (void)showTopShelfChoice:(UIAlertController*)alert {
+    _choiceAlert = alert;
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (UIAlertAction*)choiceAction:(NSString*)title style:(UIAlertActionStyle)style handler:(void (^)(void))handler {
+    return [UIAlertAction actionWithTitle:title style:style handler:^(UIAlertAction* action) {
+        self->_choiceAlert = nil;
+        handler();
+    }];
+}
+
+- (void)topShelfPickCancelledWithGeneration:(NSInteger)gen {
+    if (gen != _connectGeneration) return;
+    _connecting = NO;
+    [self updateUI:GLStateStreamEnded status:@"Not Started" detail:@"Tap Connect to stream."];
+}
+
+// Decides what a Top Shelf pick means once the host answers:
+// - the game that is running: just stream (continue it);
+// - another game with nothing running: stream, then launch it;
+// - another game while a different one runs: ask, since replacing quits it;
+// - the host lacks the steam feature or this device the permission: say so,
+//   and offer the plain stream.
+- (void)resolveTopShelfLink:(GLTopShelfLink*)link generation:(NSInteger)gen then:(void (^)(void))startStream {
+    if (link == nil) {
+        startStream();
+        return;
+    }
+    GLHostActionsClient* client = [[GLHostActionsClient alloc] initWithStreamConfig:_streamConfig];
+    NSString* name = [GLTopShelfBridge cachedNameForAppId:link.appId] ?: @"the game";
+    _statusLabel.text = link.kind == GLTopShelfLinkGame ? [NSString stringWithFormat:@"Checking %@…", name] : @"Connecting…";
+
+    [client fetchCapabilities:^(GLHostCapabilities* caps, NSString* error) {
+        if (gen != self->_connectGeneration) return;
+
+        if (link.kind == GLTopShelfLinkOpen) {
+            // The row showed "Open GameLink": say why, if it is still so.
+            NSString* missing = caps == nil ? nil
+                              : !caps.steamEnabled ? GLTopShelfMissingSteam
+                              : ![caps allowsSteamLibrary] ? GLTopShelfMissingPermission : nil;
+            if (missing == nil) {
+                startStream();
+                return;
+            }
+            UIAlertController* alert = [UIAlertController alertControllerWithTitle:@"Games Not on the Top Shelf"
+                                                                           message:[GLTopShelfLink explanationForMissing:missing]
+                                                                    preferredStyle:UIAlertControllerStyleAlert];
+            [alert addAction:[self choiceAction:@"Continue" style:UIAlertActionStyleDefault handler:startStream]];
+            [self showTopShelfChoice:alert];
+            return;
+        }
+
+        NSString* problem = nil;
+        if (caps == nil) {
+            problem = error ?: @"The host did not say what it offers.";
+        } else if (!caps.steamEnabled) {
+            problem = [GLTopShelfLink explanationForMissing:GLTopShelfMissingSteam];
+        } else if (![caps allowsSteamLaunch]) {
+            problem = @"This device may not start games. Give it steam_launch in gamelink_permissions.json on the host.";
+        }
+        if (problem != nil) {
+            UIAlertController* alert = [UIAlertController alertControllerWithTitle:[NSString stringWithFormat:@"Cannot Start %@", name]
+                                                                           message:problem
+                                                                    preferredStyle:UIAlertControllerStyleAlert];
+            [alert addAction:[self choiceAction:@"Open Big Picture" style:UIAlertActionStyleDefault handler:startStream]];
+            [alert addAction:[self choiceAction:@"Cancel" style:UIAlertActionStyleCancel handler:^{
+                [self topShelfPickCancelledWithGeneration:gen];
+            }]];
+            [self showTopShelfChoice:alert];
+            return;
+        }
+
+        if (![caps allows:GLHostActionStatus]) {
+            // Cannot see what runs: try the launch; the host refuses with 409
+            // if another game runs, and the banner says so.
+            [GLStreamMenuOverlay setPendingSteamLaunch:link.appId name:name replace:NO];
+            self->_streamConfig.gameLinkDirectLaunch = YES; // no Big Picture restart first
+            startStream();
+            return;
+        }
+
+        [client fetchStatus:^(GLHostStatus* status, NSString* statusError) {
+            if (gen != self->_connectGeneration) return;
+            if (status != nil && status.steamAppId == link.appId) {
+                startStream(); // continue the running game
+                return;
+            }
+            BOOL otherRunning = status != nil && (status.steamAppId != 0 || (status.gameRunning && status.gameName.length > 0));
+            if (!otherRunning) {
+                [GLStreamMenuOverlay setPendingSteamLaunch:link.appId name:name replace:NO];
+                self->_streamConfig.gameLinkDirectLaunch = YES; // no Big Picture restart first
+                startStream();
+                return;
+            }
+
+            NSString* other = status.gameName.length > 0 ? status.gameName : @"Another game";
+            UIAlertController* alert = [UIAlertController
+                alertControllerWithTitle:[NSString stringWithFormat:@"%@ Is Running", other]
+                                 message:[caps allows:GLHostActionQuitGame]
+                                         ? [NSString stringWithFormat:@"Starting %@ quits %@. Anything not saved in it is lost.", name, other]
+                                         : [NSString stringWithFormat:@"This device may not quit games (quit_game), so %@ cannot be started while %@ runs.", name, other]
+                          preferredStyle:UIAlertControllerStyleAlert];
+            if ([caps allows:GLHostActionQuitGame]) {
+                [alert addAction:[self choiceAction:[NSString stringWithFormat:@"Quit and Start %@", name]
+                                              style:UIAlertActionStyleDestructive handler:^{
+                    [GLStreamMenuOverlay setPendingSteamLaunch:link.appId name:name replace:YES];
+                    self->_streamConfig.gameLinkDirectLaunch = YES; // no Big Picture restart first
+                    startStream();
+                }]];
+            }
+            [alert addAction:[self choiceAction:[NSString stringWithFormat:@"Continue %@", other]
+                                          style:UIAlertActionStyleDefault handler:startStream]];
+            [alert addAction:[self choiceAction:@"Cancel" style:UIAlertActionStyleCancel handler:^{
+                [self topShelfPickCancelledWithGeneration:gen];
+            }]];
+            [self showTopShelfChoice:alert];
+        }];
+    }];
+}
+
+#endif
 
 #pragma mark - Error Helpers
 
@@ -669,6 +867,12 @@ static void GLResetDisplayMode(void) {
     _connecting = NO;
     GLResetDisplayMode();
     [_opQueue cancelAllOperations];
+#if TARGET_OS_TV
+    if (_choiceAlert) {
+        [_choiceAlert dismissViewControllerAnimated:NO completion:nil];
+        _choiceAlert = nil;
+    }
+#endif
     if (_pairAlert) {
         [_pairAlert dismissViewControllerAnimated:NO completion:nil];
         _pairAlert = nil;

@@ -14,6 +14,8 @@ NSString* const GLHostActionCancelSleep = @"cancel_sleep";
 NSString* const GLHostActionQuitGame = @"quit_game";
 NSString* const GLHostActionFocusSteam = @"focus_steam";
 NSString* const GLHostActionCloseWindow = @"close_window";
+NSString* const GLHostActionSteamLibrary = @"steam_library";
+NSString* const GLHostActionSteamLaunch = @"steam_launch";
 
 static NSString* GLStringFromXml(const xmlChar* value) {
     if (value == NULL) {
@@ -145,6 +147,7 @@ static NSSet<NSString*>* GLCommaList(NSString* list) {
 @interface GLHostCapabilities ()
 @property (nonatomic, readwrite) BOOL isGameLinkHost;
 @property (nonatomic, readwrite) BOOL actionsEnabled;
+@property (nonatomic, readwrite) BOOL steamEnabled;
 @property (nonatomic, readwrite) NSSet<NSString*>* permittedActions;
 @end
 
@@ -157,12 +160,15 @@ static NSSet<NSString*>* GLCommaList(NSString* list) {
 + (instancetype)capabilitiesFromAnswer:(GLHostAnswer*)answer {
     GLHostCapabilities* caps = [[GLHostCapabilities alloc] init];
     caps.isGameLinkHost = answer.fields[@"GameLinkVersion"].length > 0;
-    caps.actionsEnabled = caps.isGameLinkHost && [GLCommaList(answer.fields[@"GameLinkFeatures"] ?: @"") containsObject:@"actions"];
+    NSSet<NSString*>* features = GLCommaList(answer.fields[@"GameLinkFeatures"] ?: @"");
+    caps.actionsEnabled = caps.isGameLinkHost && [features containsObject:@"actions"];
+    caps.steamEnabled = caps.actionsEnabled && [features containsObject:@"steam"];
 
     NSSet<NSString*>* permitted = caps.actionsEnabled ? GLCommaList(answer.fields[@"GameLinkActions"] ?: @"") : [NSSet set];
     if ([permitted containsObject:@"all"]) {
         permitted = [NSSet setWithObjects:GLHostActionStatus, GLHostActionSleep, GLHostActionCancelSleep,
-                     GLHostActionQuitGame, GLHostActionFocusSteam, GLHostActionCloseWindow, nil];
+                     GLHostActionQuitGame, GLHostActionFocusSteam, GLHostActionCloseWindow,
+                     GLHostActionSteamLibrary, GLHostActionSteamLaunch, nil];
     }
     caps.permittedActions = permitted;
     return caps;
@@ -170,6 +176,14 @@ static NSSet<NSString*>* GLCommaList(NSString* list) {
 
 - (BOOL)allows:(NSString*)action {
     return self.actionsEnabled && [self.permittedActions containsObject:action];
+}
+
+- (BOOL)allowsSteamLibrary {
+    return self.steamEnabled && [self allows:GLHostActionSteamLibrary];
+}
+
+- (BOOL)allowsSteamLaunch {
+    return self.steamEnabled && [self allows:GLHostActionSteamLaunch];
 }
 
 @end
@@ -187,6 +201,8 @@ static NSSet<NSString*>* GLCommaList(NSString* list) {
 @property (nonatomic, readwrite, copy) NSString* quitState;
 @property (nonatomic, readwrite, copy) NSString* quitResult;
 @property (nonatomic, readwrite) NSArray<NSString*>* clients;
+@property (nonatomic, readwrite) BOOL steamRunning;
+@property (nonatomic, readwrite) BOOL bigPicture;
 @end
 
 @implementation GLHostStatus
@@ -207,6 +223,8 @@ static NSSet<NSString*>* GLCommaList(NSString* list) {
     status.quitState = f[@"quit_state"].length > 0 ? f[@"quit_state"] : @"idle";
     status.quitResult = f[@"quit_result"] ?: @"";
     status.clients = answer.clients;
+    status.steamRunning = [f[@"steam_running"] integerValue] != 0;
+    status.bigPicture = [f[@"big_picture"] integerValue] != 0;
     return status;
 }
 

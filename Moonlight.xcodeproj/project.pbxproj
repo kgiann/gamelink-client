@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0076F9237ABE1EDA17C933B7 /* SelectHoldTracker.m in Sources */ = {isa = PBXBuildFile; fileRef = 6BC7339C68EF5E4FE88CF9E4 /* SelectHoldTracker.m */; };
+		02A25BC48A015C24ED26CFF1 /* GLStreamMenuOverlay.m in Sources */ = {isa = PBXBuildFile; fileRef = 652280A7C10287DEFD5B7320 /* GLStreamMenuOverlay.m */; };
+		044CAAD0612DBBBF46CE12F6 /* GLTopShelfModel.m in Sources */ = {isa = PBXBuildFile; fileRef = 648852A6FB255089401B9FC6 /* GLTopShelfModel.m */; };
 		0457B8F9E919C07472474B52 /* PairManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89461419F646E200339C8A /* PairManager.m */; };
 		07D719A9040609F4CB0AB1AD /* TemporarySettings.m in Sources */ = {isa = PBXBuildFile; fileRef = 98D5856F1C0ED0E800F6CC00 /* TemporarySettings.m */; };
 		0A0D457106EF1582B8D1C76E /* libavutil.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 98882A042AF60F5300C5A11C /* libavutil.a */; };
@@ -17,25 +20,34 @@
 		0DD6D3C4EBADA34022FF27AE /* Utils.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89462219F646E200339C8A /* Utils.m */; };
 		0E64171240C0511CB917827D /* GameController.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9865DC3B2132922E0005B9B9 /* GameController.framework */; };
 		0EC1F2CFAFA484D34C88718D /* VideoDecoderRenderer.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89461D19F646E200339C8A /* VideoDecoderRenderer.m */; };
+		0FBEDFC643714BEC6601EB02 /* GLTopShelfBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = 97925187262D89A8A23C45F2 /* GLTopShelfBridge.m */; };
+		1004F9EB503FABE768529056 /* GLHostActions.m in Sources */ = {isa = PBXBuildFile; fileRef = E915E70C384FFDDC8E1FA8FB /* GLHostActions.m */; };
 		10C31CC0DFEEBC38A85B778A /* IdManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FB53E1421BE5DC4400CD6ECE /* IdManager.m */; };
 		12624EE16C4D3C7C6863E732 /* PairManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89461419F646E200339C8A /* PairManager.m */; };
 		12BE001311CC0A713341C196 /* Logger.m in Sources */ = {isa = PBXBuildFile; fileRef = FBD1C8E11A8AD71400C6703C /* Logger.m */; };
 		16DF9B9DD5338F8F93B7BB62 /* KeyboardInputField.m in Sources */ = {isa = PBXBuildFile; fileRef = 988FCD40293B091B003050E2 /* KeyboardInputField.m */; };
 		194E1D0FA709E7826FE0CCE7 /* DataManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FBD349611A0089F6002D2A60 /* DataManager.m */; };
 		19AB19BA396BCE36D8BDAC01 /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FB290CF319B2C406004C83CF /* CoreGraphics.framework */; };
+		1FE73699709FE2D90730C2D5 /* SelectHoldTracker.m in Sources */ = {isa = PBXBuildFile; fileRef = 6BC7339C68EF5E4FE88CF9E4 /* SelectHoldTracker.m */; };
 		208670A0D556E65CDF0A78A8 /* Limelight.xcdatamodeld in Sources */ = {isa = PBXBuildFile; fileRef = FB290D0519B2C406004C83CF /* Limelight.xcdatamodeld */; };
 		2288A82BC39DE8DE72DC27F2 /* KeyboardInputField.m in Sources */ = {isa = PBXBuildFile; fileRef = 988FCD40293B091B003050E2 /* KeyboardInputField.m */; };
 		2527B742625C2ACF95733B42 /* libmoonlight-common-tv.a in Frameworks */ = {isa = PBXBuildFile; fileRef = FB1A68152132509400507771 /* libmoonlight-common-tv.a */; };
 		26B0D5E66D444D5E0C180F70 /* Connection.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89461719F646E200339C8A /* Connection.m */; };
 		28955FE6EAF98E09C2B195B5 /* CoreData.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FB290CF719B2C406004C83CF /* CoreData.framework */; };
+		2E86A3943358D847AE6EE81C /* GLTopShelfModel.m in Sources */ = {isa = PBXBuildFile; fileRef = 648852A6FB255089401B9FC6 /* GLTopShelfModel.m */; };
 		3024CA5E1B7DB48C66A27FF2 /* IdManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FB53E1421BE5DC4400CD6ECE /* IdManager.m */; };
+		3027D98F5B960A0E9FE1D08C /* GameLink TV Top Shelf.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 922F91600635FF173CD642E5 /* GameLink TV Top Shelf.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		305930BC78E270BF4140569E /* SelectHoldTracker.m in Sources */ = {isa = PBXBuildFile; fileRef = 6BC7339C68EF5E4FE88CF9E4 /* SelectHoldTracker.m */; };
 		31F51566C47F8F9B3695D7B0 /* MDNSManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89461219F646E200339C8A /* MDNSManager.m */; };
 		32F2A13E362BCF19AA4BBFD5 /* LoadingFrameViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = FB4A23B71A9D3637004D2EF2 /* LoadingFrameViewController.m */; };
 		33CDE372F3F2FC23B1E9F2D7 /* AppListResponse.m in Sources */ = {isa = PBXBuildFile; fileRef = FB9AFD3F1A7E127D00872C98 /* AppListResponse.m */; };
 		3507B5E1F0995F4D4D8C89F1 /* X1Kit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9896219623D15C7000211983 /* X1Kit.swift */; };
 		36398CABB7DF1C485EBF6ADD /* libavcodec.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 98882A032AF60F5300C5A11C /* libavcodec.a */; };
+		367937E5F7B7FB0CC719EA4E /* GLSteamLibrary.m in Sources */ = {isa = PBXBuildFile; fileRef = CCC9EFA9683811C7CC84CEC5 /* GLSteamLibrary.m */; };
 		370C4CEF47594DB39387E31E /* libavcodec.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 98882A0A2AF60F9000C5A11C /* libavcodec.a */; };
+		39E27AE22774BB7488BD6FF4 /* SelectHoldTracker.m in Sources */ = {isa = PBXBuildFile; fileRef = 6BC7339C68EF5E4FE88CF9E4 /* SelectHoldTracker.m */; };
 		3A02683045C2CE78813D122B /* GLControllerListViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = F9E342E19ACDD7D01BF3B7D8 /* GLControllerListViewController.m */; };
+		3D45709AB573F0BFDC75639C /* GLSteamLibrary.m in Sources */ = {isa = PBXBuildFile; fileRef = CCC9EFA9683811C7CC84CEC5 /* GLSteamLibrary.m */; };
 		4135326F91D4E811C2857A69 /* TemporaryHost.m in Sources */ = {isa = PBXBuildFile; fileRef = 98D5856C1C0EA79600F6CC00 /* TemporaryHost.m */; };
 		42939E84A98FFDD7EDAC66E0 /* Limelight.xcdatamodeld in Sources */ = {isa = PBXBuildFile; fileRef = FB290D0519B2C406004C83CF /* Limelight.xcdatamodeld */; };
 		4309E8E6EEE53A5D0FB2F2E9 /* AbsoluteTouchHandler.m in Sources */ = {isa = PBXBuildFile; fileRef = 9819CC21254F180F008A7C8E /* AbsoluteTouchHandler.m */; };
@@ -54,6 +66,7 @@
 		54B9D51489F396AE206A7B05 /* WakeOnLanManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FB4678FE1A565DAC00377732 /* WakeOnLanManager.m */; };
 		5ACB1B10F4A35641F29FAD1F /* libmoonlight-common.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 98AB2E841CAD46840089BB98 /* libmoonlight-common.a */; };
 		5B6C2D0F8DA72529FB9AD642 /* GameLinkTV.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = CC6FB139C9AC2AEBFC68AD8E /* GameLinkTV.storyboard */; };
+		5C1F6627FDF9407684366776 /* GLSteamLibrary.m in Sources */ = {isa = PBXBuildFile; fileRef = CCC9EFA9683811C7CC84CEC5 /* GLSteamLibrary.m */; };
 		5C634EDCD3EEA483E9DB0468 /* Logger.m in Sources */ = {isa = PBXBuildFile; fileRef = FBD1C8E11A8AD71400C6703C /* Logger.m */; };
 		5C93E4E50F0B574259F43952 /* GLConnectionSettingsViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 2CE2B317D8F49941D451D176 /* GLConnectionSettingsViewController.m */; };
 		5F42FECE2D99CB76A4E27F47 /* mkcert.c in Sources */ = {isa = PBXBuildFile; fileRef = FB89460719F646E200339C8A /* mkcert.c */; };
@@ -72,6 +85,7 @@
 		7C43BA7FD361D17840BEE954 /* ControllerButtonRemap.m in Sources */ = {isa = PBXBuildFile; fileRef = 96B12B02C45B5C1BE9800319 /* ControllerButtonRemap.m */; };
 		7D98287E619722097D0A8590 /* TemporarySettings.m in Sources */ = {isa = PBXBuildFile; fileRef = 98D5856F1C0ED0E800F6CC00 /* TemporarySettings.m */; };
 		81147D2DEAB1D776D801B800 /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = A0CF69F04A0DD5F65FF251A4 /* main.m */; };
+		81633E80684456B5179A4122 /* TVServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7EFC3FF22DB4F3C1210AFA44 /* TVServices.framework */; };
 		821AE2AFA6D4ABFF866A52B2 /* VideoDecoderRenderer.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89461D19F646E200339C8A /* VideoDecoderRenderer.m */; };
 		85EC0C101DF12E5AE3F0112E /* HttpRequest.m in Sources */ = {isa = PBXBuildFile; fileRef = FB9AFD361A7E02DB00872C98 /* HttpRequest.m */; };
 		865B695B3044A9C200DB2D8C /* TODO.md in Resources */ = {isa = PBXBuildFile; fileRef = 865B695A3044A9BD00DB2D8C /* TODO.md */; };
@@ -88,7 +102,9 @@
 		8F448F72440C3CB094D02BEA /* DiscoveryManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FB4678F91A55FFAD00377732 /* DiscoveryManager.m */; };
 		8FFA1FE951757A3E362F1425 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FD47A5281E0DBC1458805ACB /* Assets.xcassets */; };
 		901A4DB58174DF319E447013 /* AVKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 98B9CE6C27B2144B00B473C4 /* AVKit.framework */; };
+		9115F64997929549FBB14864 /* GLTopShelfProvider.m in Sources */ = {isa = PBXBuildFile; fileRef = 78D2CCCE75CAA20AD3FBF70B /* GLTopShelfProvider.m */; };
 		93090CC577D0E65919272D72 /* ControllerSupport.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89460B19F646E200339C8A /* ControllerSupport.m */; };
+		97C149D01DA51CF4ABB5C0F8 /* GLStreamMenuOverlay.m in Sources */ = {isa = PBXBuildFile; fileRef = 652280A7C10287DEFD5B7320 /* GLStreamMenuOverlay.m */; };
 		98181BE92791277400E43572 /* libSDL2.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 98181BE82791275D00E43572 /* libSDL2.a */; };
 		98181BEB2791278F00E43572 /* libSDL2.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 98181BEA2791278300E43572 /* libSDL2.a */; };
 		98181BED2791281100E43572 /* CoreMotion.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 98181BEC2791281100E43572 /* CoreMotion.framework */; };
@@ -126,6 +142,7 @@
 		9C1E7C2FDF203AF93477B750 /* KeyboardSupport.m in Sources */ = {isa = PBXBuildFile; fileRef = FB1A674C2131E65900507771 /* KeyboardSupport.m */; };
 		9E87677FA2EFECF171697547 /* HapticContext.m in Sources */ = {isa = PBXBuildFile; fileRef = 9827E7A22514366900F25707 /* HapticContext.m */; };
 		9F571A63795E452CD38FA323 /* StreamManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89461B19F646E200339C8A /* StreamManager.m */; };
+		A07AB9BF13A3CF179F4FAFB5 /* GLHostActions.m in Sources */ = {isa = PBXBuildFile; fileRef = E915E70C384FFDDC8E1FA8FB /* GLHostActions.m */; };
 		A09228103B51FC029FDFD901 /* StreamManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89461B19F646E200339C8A /* StreamManager.m */; };
 		A2B8A8872E0222BE7F31F955 /* ConnectionHelper.m in Sources */ = {isa = PBXBuildFile; fileRef = DC1F5A06206436B20037755F /* ConnectionHelper.m */; };
 		A30A02CD817E88E44A722ADF /* DiscoveryWorker.m in Sources */ = {isa = PBXBuildFile; fileRef = FB6549551A57907E001C8F39 /* DiscoveryWorker.m */; };
@@ -133,9 +150,11 @@
 		A403344A2A3D14C7FB599C69 /* libopus.a in Frameworks */ = {isa = PBXBuildFile; fileRef = FB8946EA19F6AFB800339C8A /* libopus.a */; };
 		A58C268B211F4F34B935B8D7 /* libxml2.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 9890CF6A203B7EE1006C4B06 /* libxml2.tbd */; };
 		A5D382BBF55CDA5F439328DC /* TemporaryApp.m in Sources */ = {isa = PBXBuildFile; fileRef = 9832D1351BBCD5C50036EF48 /* TemporaryApp.m */; };
+		A85DF098777F445A0965CBC5 /* TVServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7EFC3FF22DB4F3C1210AFA44 /* TVServices.framework */; };
 		A9855ACB225C098C47DBA9F8 /* OnScreenControls.m in Sources */ = {isa = PBXBuildFile; fileRef = FB4678EC1A50C40900377732 /* OnScreenControls.m */; };
 		AF0C1EAD16367EE0CDEA33E3 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = FB290CFC19B2C406004C83CF /* InfoPlist.strings */; };
 		AFA3E7E7F4E383C5FC693977 /* TemporaryHost.m in Sources */ = {isa = PBXBuildFile; fileRef = 98D5856C1C0EA79600F6CC00 /* TemporaryHost.m */; };
+		B014D2EE0A7EA1AF13B18884 /* GLTopShelfLoader.m in Sources */ = {isa = PBXBuildFile; fileRef = 31D2874E75685DE477CBCA02 /* GLTopShelfLoader.m */; };
 		B39A03D608E0AD7AB85CBE22 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7CF4D700B65360B6A5DC0BE2 /* Foundation.framework */; };
 		B3B22F21AD42C73F19473895 /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FB290D0819B2C406004C83CF /* Images.xcassets */; };
 		B43808C55FD19106E911D591 /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FB290D0819B2C406004C83CF /* Images.xcassets */; };
@@ -143,7 +162,11 @@
 		B75A49554D2BFFB6E2BF85BF /* AppAssetManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FBD3494219FC9C04002D2A60 /* AppAssetManager.m */; };
 		B7790568D99C6AA1096537D5 /* GLControllerNavigator.m in Sources */ = {isa = PBXBuildFile; fileRef = 90C56C2DDA32FE7B9C7B0395 /* GLControllerNavigator.m */; };
 		B792CA11F4B411EC7ADAE7CB /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8BC0A3AF7CE81DE924CABF92 /* Foundation.framework */; };
+		B89A9E11D0BCE91885BB664E /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7CF4D700B65360B6A5DC0BE2 /* Foundation.framework */; };
 		B9507BBD3CE4B2FE23F16E51 /* HttpManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89461019F646E200339C8A /* HttpManager.m */; };
+		BA51A77E71324B3787565288 /* GLHostActionsClient.m in Sources */ = {isa = PBXBuildFile; fileRef = 5C4940F370E06CCFD1EA6518 /* GLHostActionsClient.m */; };
+		BAE4885C5F23DDC6BD4F7A1B /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DD37C35EE70935C1B9A03139 /* UIKit.framework */; };
+		BCE88D1F20A9BC53D8B9ED47 /* GLHostActionsClient.m in Sources */ = {isa = PBXBuildFile; fileRef = 5C4940F370E06CCFD1EA6518 /* GLHostActionsClient.m */; };
 		BD3147E418049108BA51FA6D /* Utils.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89462219F646E200339C8A /* Utils.m */; };
 		BE1E54A69868C14269C1181D /* KeyboardSupport.m in Sources */ = {isa = PBXBuildFile; fileRef = FB1A674C2131E65900507771 /* KeyboardSupport.m */; };
 		BE246F71BC81ED7F687EFB4B /* Controller.m in Sources */ = {isa = PBXBuildFile; fileRef = 9897B6A0221260EF00966419 /* Controller.m */; };
@@ -154,6 +177,8 @@
 		C9238CF9323536B12FB8E491 /* CoreData.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FB1A67E421324A1F00507771 /* CoreData.framework */; };
 		CA132C61C06F03DC3A576D33 /* AppAssetRetriever.m in Sources */ = {isa = PBXBuildFile; fileRef = FB9AFD311A7D867C00872C98 /* AppAssetRetriever.m */; };
 		CB5C6417DC73A6CA5E2E6826 /* ControllerButtonRemap.m in Sources */ = {isa = PBXBuildFile; fileRef = 96B12B02C45B5C1BE9800319 /* ControllerButtonRemap.m */; };
+		CCB0D944D6D073149A09066D /* GLHostActions.m in Sources */ = {isa = PBXBuildFile; fileRef = E915E70C384FFDDC8E1FA8FB /* GLHostActions.m */; };
+		D37E92D24BB547A277FADF66 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B19A6183529A3575910A5479 /* Security.framework */; };
 		D55228C48D4393EF895559AB /* CryptoManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89460619F646E200339C8A /* CryptoManager.m */; };
 		D6046A4BD36D107D7F8BC37F /* TemporaryApp.m in Sources */ = {isa = PBXBuildFile; fileRef = 9832D1351BBCD5C50036EF48 /* TemporaryApp.m */; };
 		D673BDC290B04BF4BC24B6AB /* HttpResponse.m in Sources */ = {isa = PBXBuildFile; fileRef = FB9AFD271A7C84ED00872C98 /* HttpResponse.m */; };
@@ -176,6 +201,7 @@
 		F29FC41AC76E44DF40748DF9 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FB290CF119B2C406004C83CF /* Foundation.framework */; };
 		F3C05E63F433F09F93AB3A4F /* WakeOnLanManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FB4678FE1A565DAC00377732 /* WakeOnLanManager.m */; };
 		F495437EB7BFCEE6DF177C74 /* AppAssetResponse.m in Sources */ = {isa = PBXBuildFile; fileRef = FB9AFD3C1A7E111600872C98 /* AppAssetResponse.m */; };
+		F5D3A6199FB65B68C3BDA333 /* GLTopShelfLoader.m in Sources */ = {isa = PBXBuildFile; fileRef = 31D2874E75685DE477CBCA02 /* GLTopShelfLoader.m */; };
 		F6F887110DC702DB7223A5DA /* mkcert.c in Sources */ = {isa = PBXBuildFile; fileRef = FB89460719F646E200339C8A /* mkcert.c */; };
 		F74BEF9C2C1A705600224667 /* OpenSSL in Frameworks */ = {isa = PBXBuildFile; productRef = F74BEF9B2C1A705600224667 /* OpenSSL */; };
 		F74BEFA42C1A80E400224667 /* OpenSSL in Frameworks */ = {isa = PBXBuildFile; productRef = F74BEFA32C1A80E400224667 /* OpenSSL */; };
@@ -274,19 +300,16 @@
 		FBD349621A0089F6002D2A60 /* DataManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FBD349611A0089F6002D2A60 /* DataManager.m */; };
 		FBDE86E019F7A837001C18A8 /* UIComputerView.m in Sources */ = {isa = PBXBuildFile; fileRef = FBDE86DF19F7A837001C18A8 /* UIComputerView.m */; };
 		FBDE86E619F82297001C18A8 /* UIAppView.m in Sources */ = {isa = PBXBuildFile; fileRef = FBDE86E519F82297001C18A8 /* UIAppView.m */; };
-		1FE73699709FE2D90730C2D5 /* SelectHoldTracker.m in Sources */ = {isa = PBXBuildFile; fileRef = 6BC7339C68EF5E4FE88CF9E4 /* SelectHoldTracker.m */; };
-		0076F9237ABE1EDA17C933B7 /* SelectHoldTracker.m in Sources */ = {isa = PBXBuildFile; fileRef = 6BC7339C68EF5E4FE88CF9E4 /* SelectHoldTracker.m */; };
-		39E27AE22774BB7488BD6FF4 /* SelectHoldTracker.m in Sources */ = {isa = PBXBuildFile; fileRef = 6BC7339C68EF5E4FE88CF9E4 /* SelectHoldTracker.m */; };
-		305930BC78E270BF4140569E /* SelectHoldTracker.m in Sources */ = {isa = PBXBuildFile; fileRef = 6BC7339C68EF5E4FE88CF9E4 /* SelectHoldTracker.m */; };
-		1004F9EB503FABE768529056 /* GLHostActions.m in Sources */ = {isa = PBXBuildFile; fileRef = E915E70C384FFDDC8E1FA8FB /* GLHostActions.m */; };
-		A07AB9BF13A3CF179F4FAFB5 /* GLHostActions.m in Sources */ = {isa = PBXBuildFile; fileRef = E915E70C384FFDDC8E1FA8FB /* GLHostActions.m */; };
-		BCE88D1F20A9BC53D8B9ED47 /* GLHostActionsClient.m in Sources */ = {isa = PBXBuildFile; fileRef = 5C4940F370E06CCFD1EA6518 /* GLHostActionsClient.m */; };
-		BA51A77E71324B3787565288 /* GLHostActionsClient.m in Sources */ = {isa = PBXBuildFile; fileRef = 5C4940F370E06CCFD1EA6518 /* GLHostActionsClient.m */; };
-		02A25BC48A015C24ED26CFF1 /* GLStreamMenuOverlay.m in Sources */ = {isa = PBXBuildFile; fileRef = 652280A7C10287DEFD5B7320 /* GLStreamMenuOverlay.m */; };
-		97C149D01DA51CF4ABB5C0F8 /* GLStreamMenuOverlay.m in Sources */ = {isa = PBXBuildFile; fileRef = 652280A7C10287DEFD5B7320 /* GLStreamMenuOverlay.m */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		5F85B3675FF2CAD27A02BC81 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = FB290CE619B2C406004C83CF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 524CA7A3494CD159CA4D6BEB;
+			remoteInfo = "GameLink TV Top Shelf";
+		};
 		86DE777DA25951DABA165377 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 98AB2E7F1CAD46830089BB98 /* moonlight-common.xcodeproj */;
@@ -331,28 +354,58 @@
 		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		7D2C096FF96944105A67D05E /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				3027D98F5B960A0E9FE1D08C /* GameLink TV Top Shelf.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
 		20EB23EB96954CF62B06F658 /* GLLaunchViewController.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLLaunchViewController.m; sourceTree = "<group>"; };
 		2CE2B317D8F49941D451D176 /* GLConnectionSettingsViewController.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLConnectionSettingsViewController.m; sourceTree = "<group>"; };
 		2D1E84742327F1E74E5B681D /* ControllerButtonRemap.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = ControllerButtonRemap.h; sourceTree = "<group>"; };
+		31D2874E75685DE477CBCA02 /* GLTopShelfLoader.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLTopShelfLoader.m; sourceTree = "<group>"; };
 		387BF410D65F3D530B91AA94 /* GameLink-Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = "GameLink-Info.plist"; sourceTree = "<group>"; };
+		465C9CAD54D97BDDE4538791 /* GLHostActionsClient.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLHostActionsClient.h; sourceTree = "<group>"; };
 		4BFA2DD33A936FC5BC1DA033 /* GLControllerRemapViewController.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLControllerRemapViewController.h; sourceTree = "<group>"; };
 		4F3ADBA343D0585F045FED54 /* GLControllerListViewController.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLControllerListViewController.h; sourceTree = "<group>"; };
 		566E9D2B2770B23A00EF7BFE /* Moonlight v1.7.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = "Moonlight v1.7.xcdatamodel"; sourceTree = "<group>"; };
+		5B16A1374FCBFCFA2641BC26 /* GLTopShelfModel.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLTopShelfModel.h; sourceTree = "<group>"; };
+		5C4940F370E06CCFD1EA6518 /* GLHostActionsClient.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLHostActionsClient.m; sourceTree = "<group>"; };
 		62B79DC880E95931F2174F0A /* GameLink.storyboard */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = file.storyboard; path = GameLink.storyboard; sourceTree = "<group>"; };
+		648852A6FB255089401B9FC6 /* GLTopShelfModel.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLTopShelfModel.m; sourceTree = "<group>"; };
+		652280A7C10287DEFD5B7320 /* GLStreamMenuOverlay.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLStreamMenuOverlay.m; sourceTree = "<group>"; };
 		662DEE04CE2CB501798E6EF3 /* GLControllerRemapViewController.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLControllerRemapViewController.m; sourceTree = "<group>"; };
 		693B3A9A218638CD00982F7B /* Settings.bundle */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.plug-in"; path = Settings.bundle; sourceTree = "<group>"; };
+		6BC7339C68EF5E4FE88CF9E4 /* SelectHoldTracker.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = SelectHoldTracker.m; sourceTree = "<group>"; };
 		72DEBEB6375BB63F4B5FE47D /* GLConnectionSettingsViewController.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLConnectionSettingsViewController.h; sourceTree = "<group>"; };
+		78D2CCCE75CAA20AD3FBF70B /* GLTopShelfProvider.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLTopShelfProvider.m; sourceTree = "<group>"; };
+		790D660E3B41AA649A485516 /* GLSteamLibrary.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLSteamLibrary.h; sourceTree = "<group>"; };
 		7CF4D700B65360B6A5DC0BE2 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/AppleTVOS.platform/Developer/SDKs/AppleTVOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		7EFC3FF22DB4F3C1210AFA44 /* TVServices.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = TVServices.framework; path = System/Library/Frameworks/TVServices.framework; sourceTree = SDKROOT; };
+		80A35D376DE580F2DD9AE0C6 /* SelectHoldTracker.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = SelectHoldTracker.h; sourceTree = "<group>"; };
 		81DB5985C53BFA9FA9692B12 /* AppDelegate.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = AppDelegate.h; sourceTree = "<group>"; };
+		83B5202C39605FFD4F40AA6F /* StreamMenuOverlay.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = StreamMenuOverlay.h; sourceTree = "<group>"; };
 		865B695A3044A9BD00DB2D8C /* TODO.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; name = TODO.md; path = TODO.md; sourceTree = SOURCE_ROOT; };
 		865B695E304547FB00DB2D8C /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Images.xcassets; sourceTree = "<group>"; };
 		86D880EF30461E4C009F1151 /* GLSettingsViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GLSettingsViewController.h; sourceTree = "<group>"; };
 		86D880F030461E5A009F1151 /* GLSettingsViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = GLSettingsViewController.m; sourceTree = "<group>"; };
 		87D7D3FDB76A806C64BE7A78 /* AppDelegate.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = AppDelegate.m; sourceTree = "<group>"; };
+		89A06415CAE8902D885A5FDF /* GLTopShelfBridge.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLTopShelfBridge.h; sourceTree = "<group>"; };
 		8BC0A3AF7CE81DE924CABF92 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		8F03059E6E172B6487AF2AB7 /* GameLinkTV.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = GameLinkTV.entitlements; sourceTree = "<group>"; };
 		90C56C2DDA32FE7B9C7B0395 /* GLControllerNavigator.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLControllerNavigator.m; sourceTree = "<group>"; };
+		922F91600635FF173CD642E5 /* GameLink TV Top Shelf.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "GameLink TV Top Shelf.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		96B12B02C45B5C1BE9800319 /* ControllerButtonRemap.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = ControllerButtonRemap.m; sourceTree = "<group>"; };
+		97925187262D89A8A23C45F2 /* GLTopShelfBridge.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLTopShelfBridge.m; sourceTree = "<group>"; };
 		97F9E5BCF997EA08AD00387F /* GameLinkTVLaunch.storyboard */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = file.storyboard; path = GameLinkTVLaunch.storyboard; sourceTree = "<group>"; };
 		9803CCAB254F9EAF00EE185E /* ConnectionCallbacks.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ConnectionCallbacks.h; sourceTree = "<group>"; };
 		98132E8C20BC9A62007A053F /* Moonlight v1.1.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = "Moonlight v1.1.xcdatamodel"; sourceTree = "<group>"; };
@@ -394,15 +447,23 @@
 		98D5856C1C0EA79600F6CC00 /* TemporaryHost.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = TemporaryHost.m; path = Database/TemporaryHost.m; sourceTree = "<group>"; };
 		98D5856E1C0ED0E800F6CC00 /* TemporarySettings.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = TemporarySettings.h; path = Database/TemporarySettings.h; sourceTree = "<group>"; };
 		98D5856F1C0ED0E800F6CC00 /* TemporarySettings.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = TemporarySettings.m; path = Database/TemporarySettings.m; sourceTree = "<group>"; };
+		99493C5161FABB7F1914EBB4 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A0CF69F04A0DD5F65FF251A4 /* main.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = main.m; sourceTree = "<group>"; };
 		AA60C635E202E1FE4203C187 /* GLControllerNavigator.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLControllerNavigator.h; sourceTree = "<group>"; };
+		AD009AE3E4A7296C800BA259 /* GameLinkTopShelf.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = GameLinkTopShelf.entitlements; sourceTree = "<group>"; };
+		B19A6183529A3575910A5479 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
 		B1AC790FA38824B393F82D91 /* GLLaunchViewController.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLLaunchViewController.h; sourceTree = "<group>"; };
+		B22A8C51267939F42B6878B2 /* GLStreamMenuOverlay.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLStreamMenuOverlay.h; sourceTree = "<group>"; };
 		CC6FB139C9AC2AEBFC68AD8E /* GameLinkTV.storyboard */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = file.storyboard; path = GameLinkTV.storyboard; sourceTree = "<group>"; };
+		CCC9EFA9683811C7CC84CEC5 /* GLSteamLibrary.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLSteamLibrary.m; sourceTree = "<group>"; };
 		D4746EEA1CBC740C006FB401 /* Moonlight-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "Moonlight-Bridging-Header.h"; path = "Input/Moonlight-Bridging-Header.h"; sourceTree = "<group>"; };
 		DC1F5A05206436B10037755F /* ConnectionHelper.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ConnectionHelper.h; sourceTree = "<group>"; };
 		DC1F5A06206436B20037755F /* ConnectionHelper.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = ConnectionHelper.m; sourceTree = "<group>"; };
+		DD37C35EE70935C1B9A03139 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
 		DDD58384F2903271A79C24E1 /* GameLinkTV-Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = "GameLinkTV-Info.plist"; sourceTree = "<group>"; };
 		E513C81A9037F2B837A9ECCA /* GameLink TV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "GameLink TV.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		E56AB0E55020077056FEFE68 /* GLTopShelfLoader.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLTopShelfLoader.h; sourceTree = "<group>"; };
+		E915E70C384FFDDC8E1FA8FB /* GLHostActions.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLHostActions.m; sourceTree = "<group>"; };
 		F1D9EA65D097F0FEDEE5E9F1 /* GameLinkLaunch.storyboard */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = file.storyboard; path = GameLinkLaunch.storyboard; sourceTree = "<group>"; };
 		F4320501B44EAE893A3B2E9D /* GameLink.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GameLink.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F9E342E19ACDD7D01BF3B7D8 /* GLControllerListViewController.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLControllerListViewController.m; sourceTree = "<group>"; };
@@ -497,6 +558,7 @@
 		FB9AFD3E1A7E127D00872C98 /* AppListResponse.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AppListResponse.h; sourceTree = "<group>"; };
 		FB9AFD3F1A7E127D00872C98 /* AppListResponse.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = AppListResponse.m; sourceTree = "<group>"; };
 		FBB460391B50ACE400F3099C /* Moonlight v1.0.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = "Moonlight v1.0.xcdatamodel"; sourceTree = "<group>"; };
+		FBC7BE5D5979F26C670AC582 /* GLHostActions.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLHostActions.h; sourceTree = "<group>"; };
 		FBD1C8E01A8AD69E00C6703C /* Logger.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = Logger.h; sourceTree = "<group>"; };
 		FBD1C8E11A8AD71400C6703C /* Logger.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = Logger.m; sourceTree = "<group>"; };
 		FBD3494119FC9C04002D2A60 /* AppAssetManager.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AppAssetManager.h; sourceTree = "<group>"; };
@@ -512,15 +574,6 @@
 		FBDE86E419F82297001C18A8 /* UIAppView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = UIAppView.h; sourceTree = "<group>"; };
 		FBDE86E519F82297001C18A8 /* UIAppView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = UIAppView.m; sourceTree = "<group>"; };
 		FD47A5281E0DBC1458805ACB /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		80A35D376DE580F2DD9AE0C6 /* SelectHoldTracker.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = SelectHoldTracker.h; sourceTree = "<group>"; };
-		6BC7339C68EF5E4FE88CF9E4 /* SelectHoldTracker.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = SelectHoldTracker.m; sourceTree = "<group>"; };
-		83B5202C39605FFD4F40AA6F /* StreamMenuOverlay.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = StreamMenuOverlay.h; sourceTree = "<group>"; };
-		FBC7BE5D5979F26C670AC582 /* GLHostActions.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLHostActions.h; sourceTree = "<group>"; };
-		E915E70C384FFDDC8E1FA8FB /* GLHostActions.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLHostActions.m; sourceTree = "<group>"; };
-		465C9CAD54D97BDDE4538791 /* GLHostActionsClient.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLHostActionsClient.h; sourceTree = "<group>"; };
-		5C4940F370E06CCFD1EA6518 /* GLHostActionsClient.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLHostActionsClient.m; sourceTree = "<group>"; };
-		B22A8C51267939F42B6878B2 /* GLStreamMenuOverlay.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLStreamMenuOverlay.h; sourceTree = "<group>"; };
-		652280A7C10287DEFD5B7320 /* GLStreamMenuOverlay.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLStreamMenuOverlay.m; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -540,6 +593,18 @@
 				901A4DB58174DF319E447013 /* AVKit.framework in Frameworks */,
 				370C4CEF47594DB39387E31E /* libavcodec.a in Frameworks */,
 				0B38955E3306655E96AC64C2 /* OpenSSL in Frameworks */,
+				A85DF098777F445A0965CBC5 /* TVServices.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0A7577EFC7FF17D1C9559F76 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B89A9E11D0BCE91885BB664E /* Foundation.framework in Frameworks */,
+				81633E80684456B5179A4122 /* TVServices.framework in Frameworks */,
+				D37E92D24BB547A277FADF66 /* Security.framework in Frameworks */,
+				BAE4885C5F23DDC6BD4F7A1B /* UIKit.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -647,6 +712,15 @@
 				97F9E5BCF997EA08AD00387F /* GameLinkTVLaunch.storyboard */,
 				86D880EF30461E4C009F1151 /* GLSettingsViewController.h */,
 				86D880F030461E5A009F1151 /* GLSettingsViewController.m */,
+				790D660E3B41AA649A485516 /* GLSteamLibrary.h */,
+				CCC9EFA9683811C7CC84CEC5 /* GLSteamLibrary.m */,
+				5B16A1374FCBFCFA2641BC26 /* GLTopShelfModel.h */,
+				648852A6FB255089401B9FC6 /* GLTopShelfModel.m */,
+				E56AB0E55020077056FEFE68 /* GLTopShelfLoader.h */,
+				31D2874E75685DE477CBCA02 /* GLTopShelfLoader.m */,
+				89A06415CAE8902D885A5FDF /* GLTopShelfBridge.h */,
+				97925187262D89A8A23C45F2 /* GLTopShelfBridge.m */,
+				8F03059E6E172B6487AF2AB7 /* GameLinkTV.entitlements */,
 			);
 			path = GameLink;
 			sourceTree = "<group>";
@@ -676,10 +750,24 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		C05AD37DF57E83B945C15D51 /* GameLink TV Top Shelf */ = {
+			isa = PBXGroup;
+			children = (
+				78D2CCCE75CAA20AD3FBF70B /* GLTopShelfProvider.m */,
+				99493C5161FABB7F1914EBB4 /* Info.plist */,
+				AD009AE3E4A7296C800BA259 /* GameLinkTopShelf.entitlements */,
+			);
+			name = "GameLink TV Top Shelf";
+			path = "GameLink TV Top Shelf";
+			sourceTree = "<group>";
+		};
 		CF90722223D89ED4C57A6ED4 /* tvOS */ = {
 			isa = PBXGroup;
 			children = (
 				7CF4D700B65360B6A5DC0BE2 /* Foundation.framework */,
+				7EFC3FF22DB4F3C1210AFA44 /* TVServices.framework */,
+				B19A6183529A3575910A5479 /* Security.framework */,
+				DD37C35EE70935C1B9A03139 /* UIKit.framework */,
 			);
 			name = tvOS;
 			sourceTree = "<group>";
@@ -707,6 +795,7 @@
 				FB290CEF19B2C406004C83CF /* Products */,
 				3DDFFD366782D72E36D33F4B /* GameLink */,
 				099D8D27297027D258C3294D /* GameLink TV */,
+				C05AD37DF57E83B945C15D51 /* GameLink TV Top Shelf */,
 			);
 			sourceTree = "<group>";
 		};
@@ -717,6 +806,7 @@
 				FB1A67532132419700507771 /* Moonlight TV.app */,
 				F4320501B44EAE893A3B2E9D /* GameLink.app */,
 				E513C81A9037F2B837A9ECCA /* GameLink TV.app */,
+				922F91600635FF173CD642E5 /* GameLink TV Top Shelf.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -1001,6 +1091,23 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		524CA7A3494CD159CA4D6BEB /* GameLink TV Top Shelf */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CBCA14E95C899AF8D35267EB /* Build configuration list for PBXNativeTarget "GameLink TV Top Shelf" */;
+			buildPhases = (
+				29E61468B43EFDBDA666CB64 /* Sources */,
+				0A7577EFC7FF17D1C9559F76 /* Frameworks */,
+				72983CC34AAC963489AB77EE /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "GameLink TV Top Shelf";
+			productName = "GameLink TV Top Shelf";
+			productReference = 922F91600635FF173CD642E5 /* GameLink TV Top Shelf.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		58551A09FF05F930F440E8B8 /* GameLink TV */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 7D3BC536F813BE11D85D67D2 /* Build configuration list for PBXNativeTarget "GameLink TV" */;
@@ -1008,11 +1115,13 @@
 				F85B7ED5C156BEBB8E2FD1C0 /* Sources */,
 				040EFBFA5B931E49BFF95364 /* Frameworks */,
 				59ECB81C685F047706FF3FA0 /* Resources */,
+				7D2C096FF96944105A67D05E /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				7243B602004708AFA93DB7C6 /* PBXTargetDependency */,
+				29F64753098ABE18632F07CC /* PBXTargetDependency */,
 			);
 			name = "GameLink TV";
 			packageProductDependencies = (
@@ -1136,6 +1245,7 @@
 				FB1A67522132419700507771 /* Moonlight TV */,
 				AD28F795899E19442057D09B /* GameLink */,
 				58551A09FF05F930F440E8B8 /* GameLink TV */,
+				524CA7A3494CD159CA4D6BEB /* GameLink TV Top Shelf */,
 			);
 		};
 /* End PBXProject section */
@@ -1168,6 +1278,13 @@
 				5B6C2D0F8DA72529FB9AD642 /* GameLinkTV.storyboard in Resources */,
 				8FFA1FE951757A3E362F1425 /* Assets.xcassets in Resources */,
 				62C5EDEB4791A0B3F32C1CD5 /* GameLinkTVLaunch.storyboard in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		72983CC34AAC963489AB77EE /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1210,6 +1327,18 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		29E61468B43EFDBDA666CB64 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9115F64997929549FBB14864 /* GLTopShelfProvider.m in Sources */,
+				3D45709AB573F0BFDC75639C /* GLSteamLibrary.m in Sources */,
+				2E86A3943358D847AE6EE81C /* GLTopShelfModel.m in Sources */,
+				B014D2EE0A7EA1AF13B18884 /* GLTopShelfLoader.m in Sources */,
+				CCB0D944D6D073149A09066D /* GLHostActions.m in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		4323E2133DD0E7FCBF409DC1 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -1268,6 +1397,7 @@
 				788784B734A64C1AF13867C2 /* GLControllerListViewController.m in Sources */,
 				EB2B733FAD551B959491ACB3 /* GLControllerRemapViewController.m in Sources */,
 				E365D3ED4F11556C8A819859 /* GLControllerNavigator.m in Sources */,
+				5C1F6627FDF9407684366776 /* GLSteamLibrary.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1326,6 +1456,10 @@
 				3A02683045C2CE78813D122B /* GLControllerListViewController.m in Sources */,
 				50F2FBD7D83C85CC28857AC9 /* GLControllerRemapViewController.m in Sources */,
 				B7790568D99C6AA1096537D5 /* GLControllerNavigator.m in Sources */,
+				367937E5F7B7FB0CC719EA4E /* GLSteamLibrary.m in Sources */,
+				044CAAD0612DBBBF46CE12F6 /* GLTopShelfModel.m in Sources */,
+				F5D3A6199FB65B68C3BDA333 /* GLTopShelfLoader.m in Sources */,
+				0FBEDFC643714BEC6601EB02 /* GLTopShelfBridge.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1445,6 +1579,12 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		29F64753098ABE18632F07CC /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = "GameLink TV Top Shelf";
+			target = 524CA7A3494CD159CA4D6BEB /* GameLink TV Top Shelf */;
+			targetProxy = 5F85B3675FF2CAD27A02BC81 /* PBXContainerItemProxy */;
+		};
 		7243B602004708AFA93DB7C6 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			name = "moonlight-common-tv";
@@ -1550,6 +1690,65 @@
 			};
 			name = Debug;
 		};
+		6F749FF90FCC77716FFF8034 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_ENTITLEMENTS = "GameLink TV Top Shelf/GameLinkTopShelf.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 5DC662YQU8;
+				HEADER_SEARCH_PATHS = (
+					"$(SDKROOT)/usr/include/libxml2",
+					"$(PROJECT_DIR)/GameLink",
+				);
+				INFOPLIST_FILE = "GameLink TV Top Shelf/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				OTHER_LDFLAGS = "-lxml2";
+				PRODUCT_BUNDLE_IDENTIFIER = com.kgiann.GameLinkTV.TopShelf;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 15.6;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		B8845A4A9BC5614D5E6469C2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_ENTITLEMENTS = "GameLink TV Top Shelf/GameLinkTopShelf.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 5DC662YQU8;
+				HEADER_SEARCH_PATHS = (
+					"$(SDKROOT)/usr/include/libxml2",
+					"$(PROJECT_DIR)/GameLink",
+				);
+				INFOPLIST_FILE = "GameLink TV Top Shelf/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				OTHER_LDFLAGS = "-lxml2";
+				PRODUCT_BUNDLE_IDENTIFIER = com.kgiann.GameLinkTV.TopShelf;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 15.6;
+			};
+			name = Debug;
+		};
 		BD8A85169C1FE20ECDE7E964 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1561,6 +1760,7 @@
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
 				CLANG_ENABLE_OBJC_WEAK = YES;
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CODE_SIGN_ENTITLEMENTS = GameLink/GameLinkTV.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
@@ -1623,6 +1823,7 @@
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
 				CLANG_ENABLE_OBJC_WEAK = YES;
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CODE_SIGN_ENTITLEMENTS = GameLink/GameLinkTV.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = dwarf;
@@ -2075,6 +2276,15 @@
 			buildConfigurations = (
 				BD8A85169C1FE20ECDE7E964 /* Release */,
 				DE6CC2988A2482A3C24A9C4B /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CBCA14E95C899AF8D35267EB /* Build configuration list for PBXNativeTarget "GameLink TV Top Shelf" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6F749FF90FCC77716FFF8034 /* Release */,
+				B8845A4A9BC5614D5E6469C2 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

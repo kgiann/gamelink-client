@@ -5,6 +5,11 @@
 
 #import "AppDelegate.h"
 
+#if TARGET_OS_TV
+#import "GLTopShelfModel.h"
+#import "GLTopShelfBridge.h"
+#endif
+
 // Scene delegate for the single window scene. UIKit creates the window from
 // UISceneStoryboardFile (Info.plist UIApplicationSceneManifest) and assigns it
 // to `window` before scene:willConnectToSession:options: is called. It lives in
@@ -22,6 +27,29 @@
     // (e.g. StreamFrameViewController's tvOS display-mode switching).
     AppDelegate* appDelegate = (AppDelegate*)UIApplication.sharedApplication.delegate;
     appDelegate.window = self.window;
+
+    // Launched from a Top Shelf item.
+    [self handleURLContexts:connectionOptions.URLContexts];
+}
+
+- (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts {
+    // A Top Shelf item picked while the app was in the background.
+    [self handleURLContexts:URLContexts];
+}
+
+- (void)handleURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts {
+#if TARGET_OS_TV
+    for (UIOpenURLContext* context in URLContexts) {
+        GLTopShelfLink* link = [GLTopShelfLink linkFromURL:context.URL];
+        if (link == nil) {
+            Log(LOG_W, @"Ignoring URL %@", context.URL);
+            continue;
+        }
+        Log(LOG_I, @"Opened from Top Shelf: %@", context.URL);
+        [GLTopShelfBridge setPendingLink:link];
+        break;
+    }
+#endif
 }
 
 - (void)sceneDidDisconnect:(UIScene *)scene {

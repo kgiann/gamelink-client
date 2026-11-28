@@ -24,6 +24,13 @@ extern NSString* const kGLMenuHoldTime;
 extern const NSTimeInterval kGLMenuHoldTimeDefault;
 
 @interface GLStreamMenuOverlay : NSObject <StreamMenuOverlay>
+
+// A Steam game to start once the next stream is up (a Top Shelf pick). The
+// launch waits for the stream so the game opens on the streamed display over
+// Big Picture; replace quits the running game first. A banner over the stream
+// says how it goes.
++ (void)setPendingSteamLaunch:(NSInteger)appId name:(nullable NSString*)name replace:(BOOL)replace;
+
 @end
 
 NS_ASSUME_NONNULL_END
