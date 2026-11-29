@@ -17,6 +17,13 @@
 - (void) userInteractionBegan;
 - (void) userInteractionEnded;
 
+@optional
+// GameLink: Escape held on its own (escapeHoldTime): the ring fills, the hold
+// was let go early (Escape went to the host), or it completed (open the menu).
+- (void) escapeHoldStarted:(NSTimeInterval)holdTime;
+- (void) escapeHoldCancelled;
+- (void) escapeHoldCompleted;
+
 @end
 
 #if TARGET_OS_TV
@@ -28,6 +35,13 @@
 // tvOS (GameLink): the Siri Remote as a gamepad instead of a mouse. Set before
 // setupStreamView:, which then leaves out the remote's mouse handling.
 @property (nonatomic, strong) RemoteNavInput* remoteNav;
+
+// GameLink: seconds a hardware keyboard's Escape must be held on its own to
+// open the stream menu (the interaction delegate's escapeHoldCompleted). A
+// short tap still reaches the host, as a tap on release; Escape with a
+// modifier or another key goes to the host at once. 0 (the default) sends
+// Escape straight through.
+@property (nonatomic) NSTimeInterval escapeHoldTime;
 
 - (void) setupStreamView:(ControllerSupport*)controllerSupport
      interactionDelegate:(id<UserInteractionDelegate>)interactionDelegate

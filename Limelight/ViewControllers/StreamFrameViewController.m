@@ -266,6 +266,10 @@
     }
 #endif
     [_streamView setupStreamView:_controllerSupport interactionDelegate:self config:self.streamConfig];
+    if (_menuOverlay != nil) {
+        // Holding Escape opens the menu, as holding Select does
+        _streamView.escapeHoldTime = [menuClass holdTime];
+    }
     
 #if TARGET_OS_TV
     if (!_menuTapGestureRecognizer || !_menuDoubleTapGestureRecognizer || !_playPauseTapGestureRecognizer) {
@@ -322,7 +326,7 @@
         [_tipLabel setText:@"Press Back to cancel. In the stream, press Play/Pause to disconnect."];
     }
 #elif TARGET_OS_MACCATALYST
-    [_tipLabel setText:@"In the stream, press Control-Option-Shift-M or hold Select for the menu."];
+    [_tipLabel setText:@"In the stream, hold Escape or Select for the menu."];
 #else
     [_tipLabel setText:@"In the stream, swipe from the left edge or hold Select for the menu."];
 #endif
@@ -1007,7 +1011,7 @@ static const int kGLErrorTakenOver = (int)0x80474C01;
     }
 #if !TARGET_OS_TV
     else if ([ControllerSupport hasKeyboardOrMouse] && UIDevice.currentDevice.userInterfaceIdiom != UIUserInterfaceIdiomPhone) {
-        hint = @"Mouse mode · ⌃⌥⇧Z turns it off · ⌃⌥⇧M opens the stream menu";
+        hint = @"Mouse mode · ⌃⌥⇧Z turns it off · hold Esc for the stream menu";
     }
     else {
         hint = @"Mouse mode: drag to move the cursor, tap to click. Turn it off in the stream menu.";
@@ -1051,6 +1055,23 @@ static const int kGLErrorTakenOver = (int)0x80474C01;
 }
 
 #pragma mark - In-stream menu (GameLink)
+
+- (void) escapeHoldStarted:(NSTimeInterval)holdTime {
+    if (_streamStarted && !_menuOverlay.isOpen) {
+        [_menuOverlay showHoldProgress:holdTime];
+    }
+}
+
+- (void) escapeHoldCancelled {
+    [_menuOverlay hideHoldProgress];
+}
+
+- (void) escapeHoldCompleted {
+    if (_streamStarted && !_menuOverlay.isOpen) {
+        Log(LOG_I, @"Escape held -- opening the stream menu");
+        [_menuOverlay open];
+    }
+}
 
 - (void) selectHoldStarted:(NSTimeInterval)holdTime {
     [_menuOverlay showHoldProgress:holdTime];

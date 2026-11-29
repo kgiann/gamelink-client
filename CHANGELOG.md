@@ -14,9 +14,12 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
   controller the left stick or d-pad moves it, the right stick scrolls, A clicks and B right-clicks. On the Mac it is on
   by itself while no controller is connected. A Keyboard row shows the system keyboard (iPhone, iPad, Apple TV). Only
   offered when the host has the pointer action.
+- Holding Escape on a hardware keyboard opens the stream menu like holding Select (same hold time; a tap still
+  reaches the host on release, Escape with a modifier or another key goes straight through; `StreamView
+  escapeHoldTime`). The tips now say "hold Escape" instead of ⌃⌥⇧M, which still works.
 - Checked: unit tests for the rules and stick speeds; iOS, Mac Catalyst and tvOS builds; on the Mac against g1
   (host 5104d9b1): on by itself without a controller, menu row and Stream > Mouse Mode turn g1's cursor on and off,
-  the cursor follows the Mac pointer, typing reaches g1 (user). Not tried: iPhone, iPad, Apple TV.
+  the cursor follows the Mac pointer, typing reaches g1, holding Escape opens the menu (user). Not tried: iPhone, iPad, Apple TV.
 
 ### On-screen controls on iPhone
 - Was: with no controller, an iPhone still showed no on-screen controls: it reports a mouse with none attached

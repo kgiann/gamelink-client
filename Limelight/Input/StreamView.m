@@ -14,6 +14,7 @@
 #import "RelativeTouchHandler.h"
 #import "AbsoluteTouchHandler.h"
 #import "GLMouseMode.h"
+#import "SelectHoldTracker.h"
 #import "KeyboardInputField.h"
 
 static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
@@ -39,6 +40,11 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     double accumulatedMouseDeltaY;
     
     UIResponder* touchHandler;
+    // Hold Escape for the stream menu (escapeHoldTime): the press held back
+    // from the host, and the timer that completes the hold.
+    SelectHoldTracker* escapeHold;
+    UIKey* escapeKey API_AVAILABLE(ios(13.4));
+    NSTimer* escapeTimer;
     
     id<UserInteractionDelegate> interactionDelegate;
     NSTimer* interactionTimer;
@@ -571,12 +577,122 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     }
 }
 
+#pragma mark - Hold Escape for the menu (GameLink)
+
+- (void)sendEscapeKey:(UIKey*)key down:(BOOL)down API_AVAILABLE(ios(13.4)) {
+    [KeyboardSupport sendKeyEvent:key down:down];
+}
+
+- (void)cancelEscapeTimer {
+    [escapeTimer invalidate];
+    escapeTimer = nil;
+}
+
+- (void)escapeTimerFired:(NSTimer*)timer {
+    escapeTimer = nil;
+    if ([escapeHold checkAt:CACurrentMediaTime() + 0.002] == SelectHoldActionOpenMenu) {
+        [self escapeHoldDidComplete];
+    }
+}
+
+- (void)escapeHoldDidComplete {
+    // The release may land on the menu instead of here: start afresh.
+    escapeHold = nil;
+    if ([interactionDelegate respondsToSelector:@selector(escapeHoldCompleted)]) {
+        [interactionDelegate escapeHoldCompleted];
+    }
+}
+
+// Escape went to the host after all (another key, or let go early).
+- (void)escapeHoldDidCancel {
+    [self cancelEscapeTimer];
+    if ([interactionDelegate respondsToSelector:@selector(escapeHoldCancelled)]) {
+        [interactionDelegate escapeHoldCancelled];
+    }
+}
+
+// Returns YES when the press was Escape and has been dealt with here.
+- (BOOL)handleEscapeHoldForPress:(UIPress*)press down:(BOOL)down API_AVAILABLE(ios(13.4)) {
+    UIKey* key = press.key;
+    if (key == nil) {
+        return NO;
+    }
+    BOOL isEscape = key.keyCode == UIKeyboardHIDUsageKeyboardEscape;
+
+    if (!isEscape) {
+        if (down) {
+            // A chord with Escape: Escape goes to the host first, then this key.
+            if (escapeHold.state == SelectHoldStatePending &&
+                [escapeHold otherButtonPressed] == SelectHoldActionSendPress) {
+                [self sendEscapeKey:escapeKey down:YES];
+                [self escapeHoldDidCancel];
+            }
+        }
+        return NO;
+    }
+
+    if (_escapeHoldTime <= 0) {
+        return NO;
+    }
+    if (escapeHold == nil) {
+        escapeHold = [[SelectHoldTracker alloc] initWithHoldTime:_escapeHoldTime];
+    }
+    NSTimeInterval now = CACurrentMediaTime();
+    UIKeyModifierFlags modifiers = key.modifierFlags & (UIKeyModifierShift | UIKeyModifierControl | UIKeyModifierAlternate | UIKeyModifierCommand);
+
+    if (down) {
+        escapeKey = key;
+        SelectHoldAction action = [escapeHold selectPressedAt:now];
+        if (escapeHold.state == SelectHoldStatePending && modifiers != 0) {
+            action = [escapeHold otherButtonPressed];
+        }
+        if (action == SelectHoldActionSendPress) {
+            [self sendEscapeKey:key down:YES];
+        } else if (escapeHold.state == SelectHoldStatePending) {
+            [self cancelEscapeTimer];
+            escapeTimer = [NSTimer timerWithTimeInterval:MAX(0, escapeHold.deadline - now) target:self selector:@selector(escapeTimerFired:) userInfo:nil repeats:NO];
+            [[NSRunLoop mainRunLoop] addTimer:escapeTimer forMode:NSRunLoopCommonModes];
+            if ([interactionDelegate respondsToSelector:@selector(escapeHoldStarted:)]) {
+                [interactionDelegate escapeHoldStarted:_escapeHoldTime];
+            }
+        }
+        return YES;
+    }
+
+    SelectHoldAction action = [escapeHold selectReleasedAt:now];
+    switch (action) {
+        case SelectHoldActionSendTap: {
+            [self escapeHoldDidCancel];
+            UIKey* tapKey = escapeKey;
+            [self sendEscapeKey:tapKey down:YES];
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.05 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                [self sendEscapeKey:tapKey down:NO];
+            });
+            break;
+        }
+        case SelectHoldActionSendRelease:
+            [self sendEscapeKey:key down:NO];
+            break;
+        case SelectHoldActionOpenMenu:
+            [self cancelEscapeTimer];
+            [self escapeHoldDidComplete];
+            break;
+        default:
+            break;
+    }
+    return YES;
+}
+
 - (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
     BOOL handled = NO;
     
     if (@available(iOS 13.4, tvOS 13.4, *)) {
         for (UIPress* press in presses) {
             if ([self.remoteNav handlePress:press down:YES]) {
+                handled = YES;
+                continue;
+            }
+            if ([self handleEscapeHoldForPress:press down:YES]) {
                 handled = YES;
                 continue;
             }
@@ -600,6 +716,10 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     if (@available(iOS 13.4, tvOS 13.4, *)) {
         for (UIPress* press in presses) {
             if ([self.remoteNav handlePress:press down:NO]) {
+                handled = YES;
+                continue;
+            }
+            if ([self handleEscapeHoldForPress:press down:NO]) {
                 handled = YES;
                 continue;
             }
