@@ -5,6 +5,19 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
 
 ## [main]
 
+### Home network only at home, GameLink's own VPN away
+- Was: at home the iPhone sometimes sent the connection over cellular (when iOS judged Wi-Fi poor, `g1.lan` was
+  looked up on cellular), and away from home the VPN had to be turned on by hand before connecting.
+- Now: each connection first decides its path (`GLNetworkPath`: Wi-Fi/Ethernet on the host's subnet, a VPN, or
+  neither). At home every request, the wake packet and the stream sockets are pinned to that interface
+  (`allowsCellularAccess = NO`, `IP_BOUND_IF`, new `LiSetBoundInterface` in moonlight-common-c). Away, GameLink
+  starts its own IKEv2 VPN (`GLAwayVPN`, Personal VPN entitlement, no on-demand rules), connects through it with
+  1 KB packets and the away bitrate (default 8 Mbps), and stops it 30 s after the stream ends, when connecting
+  fails or is cancelled, or when the app leaves the foreground. A VPN already up is used and left alone. Set up
+  in Settings → Away (typed, or imported from a `.mobileconfig`); iPhone, iPad and Mac.
+- Checked: unit tests for the path decision and profile import; iOS, Mac and tvOS builds, signed with the VPN
+  entitlement. Tried on an iPhone: the VPN set up from Settings → Away connects and streams.
+
 ### Siri Remote trackpad and a compact keyboard on Apple TV
 - Was: in mouse mode the Siri Remote moved the cursor in slow d-pad steps, and the Keyboard row opened tvOS's
   full-screen keyboard, hiding the stream.

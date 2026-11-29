@@ -1,6 +1,7 @@
 #import "GLSettingsViewController.h"
 #import "GLConnectionSettingsViewController.h"
 #import "GLControllerListViewController.h"
+#import "GLAwayVPNViewController.h"
 #import "GLStyle.h"
 
 @implementation GLSettingsViewController {
@@ -38,7 +39,15 @@
     _mappingVC.tabBarItem = [[UITabBarItem alloc] initWithTitle:_mappingVC.title image:[UIImage systemImageNamed:@"gamecontroller"] selectedImage:[UIImage systemImageNamed:@"gamecontroller.fill"]];
 #endif
 
+#if TARGET_OS_TV
     self.viewControllers = @[ _connectionVC, _mappingVC ];
+#else
+    // Third tab: the away VPN (the Apple TV is always at home)
+    GLAwayVPNViewController* awayVC = [[GLAwayVPNViewController alloc] init];
+    awayVC.title = @"Away";
+    awayVC.tabBarItem = [[UITabBarItem alloc] initWithTitle:awayVC.title image:[UIImage systemImageNamed:@"network.badge.shield.half.filled"] selectedImage:[UIImage systemImageNamed:@"network.badge.shield.half.filled"]];
+    self.viewControllers = @[ _connectionVC, _mappingVC, awayVC ];
+#endif
 }
 
 // One background for every Settings screen: the launch art, blurred and dark,

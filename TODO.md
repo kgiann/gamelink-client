@@ -1,3 +1,11 @@
+[main]
+- [X] VPN integration
+- [ ] User controlling and syncing with apple tv
+- [ ] Volume control from gamepad
+- [ ] Use native resolution and aspect ratio
+- [X] Controller unique identification, naming and player assignment
+- [-] Rumble with GameSir G8+; only in blue mode
+- [X] Improve apple tv ui
 - [X] Quit host app on stream end even on user swipe
 - [X] Be able to cancel connecting stage
 - [X] Settings save doesn't show on tvos

@@ -8,11 +8,13 @@
 
 #import "WakeOnLanManager.h"
 #import "Utils.h"
+#import "GLNetworkPath.h"
 #import <CoreFoundation/CoreFoundation.h>
 #import <sys/socket.h>
 #import <netinet/in.h>
 #import <arpa/inet.h>
 #import <netdb.h>
+#import <net/if.h>
 
 @implementation WakeOnLanManager
 
@@ -39,6 +41,8 @@ static const int dynamicPorts[numDynamicPorts] = {
 
 + (void) wakeHost:(TemporaryHost*)host {
     NSData* wolPayload = [WakeOnLanManager createPayload:host];
+    // GameLink: at home, send only on the home network's interface.
+    unsigned int boundInterface = [GLNetworkPath current].kind == GLNetworkPathHome ? [GLNetworkPath current].interfaceIndex : 0;
     
     for (int i = 0; i < 5; i++) {
         NSString* address;
@@ -88,6 +92,13 @@ static const int dynamicPorts[numDynamicPorts] = {
             
             val = 1;
             setsockopt(wolSocket, SOL_SOCKET, SO_BROADCAST, &val, sizeof(val));
+            if (boundInterface != 0) {
+                if (curr->ai_family == AF_INET6) {
+                    setsockopt(wolSocket, IPPROTO_IPV6, IPV6_BOUND_IF, &boundInterface, sizeof(boundInterface));
+                } else {
+                    setsockopt(wolSocket, IPPROTO_IP, IP_BOUND_IF, &boundInterface, sizeof(boundInterface));
+                }
+            }
             
             struct sockaddr_storage addr;
             memset(&addr, 0, sizeof(addr));

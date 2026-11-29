@@ -21,6 +21,8 @@
 #import "AppListResponse.h"
 #import "ConnectionHelper.h"
 #import "DiscoveryWorker.h"
+#import "GLNetworkPath.h"
+#import "GLAwayVPN.h"
 #import "WakeOnLanManager.h"
 #import "ControllerSupport.h"
 #import "GLHostActionsClient.h"
@@ -418,6 +420,7 @@ static void GLResetDisplayMode(void) {
     // The host app keeps running; Connect resumes it.
     if (_streamingState == GLStreamingStateActive) {
         _streamingState = GLStreamingStateInactive;
+        [[GLAwayVPN shared] disconnectSoon];
         if (_streamCancelled) {
             _streamCancelled = NO;
             [self updateUI:GLStateError status:@"Connection Cancelled" detail:GL_PRESS @" Connect to try again."];
@@ -694,6 +697,15 @@ static void GLResetDisplayMode(void) {
             }
         });
 
+        // Home network, VPN, or GameLink's own VPN first.
+        NSString* pathError = nil;
+        if (![self choosePathForHost:host generation:gen error:&pathError]) {
+            if (pathError != nil) {
+                [self showError:@"VPN Failed" detail:pathError generation:gen];
+            }
+            return;
+        }
+
         BOOL didSendWOL = false;
         NSString* error = @"";
         DiscoveryWorker* worker = [[DiscoveryWorker alloc] initWithHost:host uniqueId:@"main"];
@@ -728,6 +740,69 @@ static void GLResetDisplayMode(void) {
             });
         }
     });
+}
+
+// Decides how this connection reaches the host and records it for every layer
+// (GLNetworkPath current): at home only over Wi-Fi/Ethernet; away over a VPN
+// already up, or over GameLink's own VPN, started here. Runs on the connect
+// queue. NO (with an error, or none when cancelled) stops the attempt.
+- (BOOL)choosePathForHost:(TemporaryHost*)host generation:(NSInteger)gen error:(NSString**)error {
+    NSString* lanAddress = host.localAddress;
+    if ([GLNetworkPath ipv4FromAddressString:lanAddress] == 0) {
+        lanAddress = host.address; // typed as an IP address, or not known yet
+    }
+
+    GLNetworkPath* path = [GLNetworkPath pathToHost:lanAddress];
+    // Just unlocked or woken: Wi-Fi may still be joining. Give it a moment
+    // before deciding we're away.
+    for (int i = 0; i < 6 && path.kind == GLNetworkPathNone; i++) {
+        [NSThread sleepForTimeInterval:0.5];
+        if (gen != _connectGeneration) return NO;
+        path = [GLNetworkPath pathToHost:lanAddress];
+    }
+
+    if (path.kind == GLNetworkPathVPN) {
+        // Possibly GameLink's own, still up from the last stream: keep it.
+        [[GLAwayVPN shared] cancelPendingDisconnect];
+    }
+    else if (path.kind == GLNetworkPathNone && [GLAwayVPN isSupported]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (gen == self->_connectGeneration) {
+                self->_statusLabel.text = @"Connecting VPN…";
+            }
+        });
+        NSString* vpnError = nil;
+        BOOL connected = [[GLAwayVPN shared] connectAndWait:20 error:&vpnError];
+        if (gen != _connectGeneration) {
+            [[GLAwayVPN shared] disconnectSoon];
+            return NO;
+        }
+        if (!connected) {
+            if ([GLAwayVPN shared].state == GLAwayVPNStateNotSetUp) {
+                // No away VPN: try anyway, as before (the error says why if it fails).
+                Log(LOG_I, @"Network path: not on the home network and no away VPN set up");
+                [GLNetworkPath setCurrent:path];
+                return YES;
+            }
+            if (error) *error = vpnError;
+            return NO;
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (gen == self->_connectGeneration) {
+                self->_statusLabel.text = @"Connecting to server…";
+            }
+        });
+        path = [GLNetworkPath pathToHost:lanAddress];
+        if (path.kind != GLNetworkPathVPN) {
+            // Up, though its routes don't name the host's subnet (a full
+            // tunnel): still a VPN for packet size and bitrate.
+            path = [GLNetworkPath pathOfKind:GLNetworkPathVPN];
+        }
+    }
+
+    Log(LOG_I, @"Network path to %@: %@", lanAddress, path);
+    [GLNetworkPath setCurrent:path];
+    return YES;
 }
 
 - (void)fetchAppListAndLaunch:(TemporaryHost*)host generation:(NSInteger)gen {
@@ -835,6 +910,10 @@ static void GLResetDisplayMode(void) {
     _streamConfig.height = (int)height;
     _streamConfig.width = (int)width;
     _streamConfig.bitRate = (int)bitrate;
+    if ([GLNetworkPath current].kind == GLNetworkPathVPN) {
+        NSInteger away = [d integerForKey:kGLAwayBitrate] ?: kGLAwayBitrateDefault;
+        _streamConfig.bitRate = (int)MIN(bitrate, away);
+    }
 
     // Remaining settings come from NSUserDefaults (durable on tvOS), falling back
     // to the Core Data defaults.
@@ -915,6 +994,10 @@ static void GLResetDisplayMode(void) {
 // the stream down itself; here we only remember to reconnect on return. The host
 // app is left running, so the reconnect resumes it instead of relaunching.
 - (void)applicationDidEnterBackground:(NSNotification *)notification {
+    // Leaving the app ends the stream: GameLink's VPN goes with it (it comes
+    // back with the reconnect on return, if still needed).
+    [[GLAwayVPN shared] disconnect];
+
     // If we're mid-connect (not yet streaming), cancel it and reconnect when we
     // come back to the foreground.
     if (_connecting) {
@@ -1178,6 +1261,7 @@ static void GLResetDisplayMode(void) {
     dispatch_async(dispatch_get_main_queue(), ^{
         if (gen != self->_connectGeneration) return; // superseded/cancelled
         self->_connecting = NO;
+        [[GLAwayVPN shared] disconnectSoon];
         GLResetDisplayMode();
         [self updateUI:GLStateError status:title detail:detail];
     });
@@ -1190,6 +1274,7 @@ static void GLResetDisplayMode(void) {
 - (void)cancelInFlightConnection {
     _connectGeneration++;
     _connecting = NO;
+    [[GLAwayVPN shared] disconnectSoon];
     GLResetDisplayMode();
     [_opQueue cancelAllOperations];
     if (_choiceAlert) {

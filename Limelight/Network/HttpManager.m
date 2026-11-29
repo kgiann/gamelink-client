@@ -11,6 +11,7 @@
 #import "CryptoManager.h"
 #import "TemporaryApp.h"
 #import "ServerInfoResponse.h"
+#import "GLNetworkPath.h"
 
 #include <libxml2/libxml/xmlreader.h>
 #include <string.h>
@@ -121,7 +122,13 @@
     __block dispatch_semaphore_t requestLock = dispatch_semaphore_create(0);
     
     Log(LOG_D, @"Making Request: %@", request);
-    NSURLSession* urlSession = [NSURLSession sessionWithConfiguration:[NSURLSessionConfiguration ephemeralSessionConfiguration] delegate:self delegateQueue:nil];
+    NSURLSessionConfiguration* config = [NSURLSessionConfiguration ephemeralSessionConfiguration];
+    // GameLink: at home, never send a request to the host over cellular
+    // (iOS can pick cellular when it thinks Wi-Fi is poor).
+    if ([GLNetworkPath current].kind == GLNetworkPathHome) {
+        config.allowsCellularAccess = NO;
+    }
+    NSURLSession* urlSession = [NSURLSession sessionWithConfiguration:config delegate:self delegateQueue:nil];
     [[urlSession dataTaskWithRequest:request.request completionHandler:^(NSData * __nullable data, NSURLResponse * __nullable response, NSError * __nullable error) {
         
         if (error != NULL) {

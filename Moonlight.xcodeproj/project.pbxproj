@@ -181,6 +181,14 @@
 		F89B31319C97CC53455ABBD4 /* OnScreenControls.m in Sources */ = {isa = PBXBuildFile; fileRef = FB4678EC1A50C40900377732 /* OnScreenControls.m */; };
 		F8E0ACD6F4610456F26A0649 /* ServerInfoResponse.m in Sources */ = {isa = PBXBuildFile; fileRef = FB9AFD391A7E05CE00872C98 /* ServerInfoResponse.m */; };
 		FB2CBC66775C7F60BFE2701E /* HttpResponse.m in Sources */ = {isa = PBXBuildFile; fileRef = FB9AFD271A7C84ED00872C98 /* HttpResponse.m */; };
+		E8D6FF2DDF6472FF902EC685 /* GLNetworkPath.m in Sources */ = {isa = PBXBuildFile; fileRef = B6E2714261274E30C301A969 /* GLNetworkPath.m */; };
+		4EA5BCF02A8531675044B6CE /* GLNetworkPath.m in Sources */ = {isa = PBXBuildFile; fileRef = B6E2714261274E30C301A969 /* GLNetworkPath.m */; };
+		8915375C03ED6E66345E6846 /* GLVPNProfile.m in Sources */ = {isa = PBXBuildFile; fileRef = 0593E472D4D4F100073FE5F1 /* GLVPNProfile.m */; };
+		DEE049A2BA24F0447E4CB14C /* GLVPNProfile.m in Sources */ = {isa = PBXBuildFile; fileRef = 0593E472D4D4F100073FE5F1 /* GLVPNProfile.m */; };
+		528413C5B5BF274EDE8C9665 /* GLAwayVPN.m in Sources */ = {isa = PBXBuildFile; fileRef = DDAFE2D8C2941B8B5DA17D9D /* GLAwayVPN.m */; };
+		72AB8760667DACB08DC36FD9 /* GLAwayVPN.m in Sources */ = {isa = PBXBuildFile; fileRef = DDAFE2D8C2941B8B5DA17D9D /* GLAwayVPN.m */; };
+		D9DB0F552A547A7617CB8BE3 /* GLAwayVPNViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = C5BB40F2FE103F6D359056B8 /* GLAwayVPNViewController.m */; };
+		E171E85D7C0B6F29EB8D99FA /* GLAwayVPNViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = C5BB40F2FE103F6D359056B8 /* GLAwayVPNViewController.m */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -428,6 +436,14 @@
 		FBD349601A0089F6002D2A60 /* DataManager.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = DataManager.h; path = Database/DataManager.h; sourceTree = "<group>"; };
 		FBD349611A0089F6002D2A60 /* DataManager.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = DataManager.m; path = Database/DataManager.m; sourceTree = "<group>"; };
 		FD47A5281E0DBC1458805ACB /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		34236C01B5A605B020913F17 /* GLNetworkPath.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLNetworkPath.h; sourceTree = "<group>"; };
+		B6E2714261274E30C301A969 /* GLNetworkPath.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLNetworkPath.m; sourceTree = "<group>"; };
+		FFAE4953313CA3DFA2FB142A /* GLVPNProfile.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLVPNProfile.h; sourceTree = "<group>"; };
+		0593E472D4D4F100073FE5F1 /* GLVPNProfile.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLVPNProfile.m; sourceTree = "<group>"; };
+		B2C5E4B5264ADDCA4348F9D4 /* GLAwayVPN.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLAwayVPN.h; sourceTree = "<group>"; };
+		DDAFE2D8C2941B8B5DA17D9D /* GLAwayVPN.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLAwayVPN.m; sourceTree = "<group>"; };
+		B3865A29E06F81183C451F40 /* GLAwayVPNViewController.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLAwayVPNViewController.h; sourceTree = "<group>"; };
+		C5BB40F2FE103F6D359056B8 /* GLAwayVPNViewController.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLAwayVPNViewController.m; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -526,6 +542,12 @@
 				A1C0FFEE00000000000000B4 /* GLKeyboardOverlay.h */,
 				B22A8C51267939F42B6878B2 /* GLStreamMenuOverlay.h */,
 				5C4940F370E06CCFD1EA6518 /* GLHostActionsClient.m */,
+				C5BB40F2FE103F6D359056B8 /* GLAwayVPNViewController.m */,
+				B3865A29E06F81183C451F40 /* GLAwayVPNViewController.h */,
+				DDAFE2D8C2941B8B5DA17D9D /* GLAwayVPN.m */,
+				B2C5E4B5264ADDCA4348F9D4 /* GLAwayVPN.h */,
+				0593E472D4D4F100073FE5F1 /* GLVPNProfile.m */,
+				FFAE4953313CA3DFA2FB142A /* GLVPNProfile.h */,
 				465C9CAD54D97BDDE4538791 /* GLHostActionsClient.h */,
 				E915E70C384FFDDC8E1FA8FB /* GLHostActions.m */,
 				FBC7BE5D5979F26C670AC582 /* GLHostActions.h */,
@@ -737,6 +759,8 @@
 				FB89461419F646E200339C8A /* PairManager.m */,
 				FB4678FD1A565DAC00377732 /* WakeOnLanManager.h */,
 				FB4678FE1A565DAC00377732 /* WakeOnLanManager.m */,
+				B6E2714261274E30C301A969 /* GLNetworkPath.m */,
+				34236C01B5A605B020913F17 /* GLNetworkPath.h */,
 				DC1F5A05206436B10037755F /* ConnectionHelper.h */,
 				DC1F5A06206436B20037755F /* ConnectionHelper.m */,
 			);
@@ -1075,6 +1099,10 @@
 				8A31FDBD240DE789EDEA22CD /* Connection.m in Sources */,
 				0A3E95F45FF04C228FBFD8C4 /* AppAssetRetriever.m in Sources */,
 				54B9D51489F396AE206A7B05 /* WakeOnLanManager.m in Sources */,
+				D9DB0F552A547A7617CB8BE3 /* GLAwayVPNViewController.m in Sources */,
+				528413C5B5BF274EDE8C9665 /* GLAwayVPN.m in Sources */,
+				8915375C03ED6E66345E6846 /* GLVPNProfile.m in Sources */,
+				E8D6FF2DDF6472FF902EC685 /* GLNetworkPath.m in Sources */,
 				3024CA5E1B7DB48C66A27FF2 /* IdManager.m in Sources */,
 				BE246F71BC81ED7F687EFB4B /* Controller.m in Sources */,
 				5F42FECE2D99CB76A4E27F47 /* mkcert.c in Sources */,
@@ -1154,6 +1182,10 @@
 				CA132C61C06F03DC3A576D33 /* AppAssetRetriever.m in Sources */,
 				0457B8F9E919C07472474B52 /* PairManager.m in Sources */,
 				F3C05E63F433F09F93AB3A4F /* WakeOnLanManager.m in Sources */,
+				E171E85D7C0B6F29EB8D99FA /* GLAwayVPNViewController.m in Sources */,
+				72AB8760667DACB08DC36FD9 /* GLAwayVPN.m in Sources */,
+				DEE049A2BA24F0447E4CB14C /* GLVPNProfile.m in Sources */,
+				4EA5BCF02A8531675044B6CE /* GLNetworkPath.m in Sources */,
 				50E2902B941A70EC5C4DF103 /* ConnectionHelper.m in Sources */,
 				8F448F72440C3CB094D02BEA /* DiscoveryManager.m in Sources */,
 				8E67E2C61F67F98559FA74C9 /* DiscoveryWorker.m in Sources */,
@@ -1233,6 +1265,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
+				CODE_SIGN_ENTITLEMENTS = "GameLink/GameLink-iOS.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "GameLink/GameLink-Mac.entitlements";
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 5DC662YQU8;
@@ -1477,6 +1510,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
+				CODE_SIGN_ENTITLEMENTS = "GameLink/GameLink-iOS.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "GameLink/GameLink-Mac.entitlements";
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 5DC662YQU8;

@@ -8,6 +8,7 @@
 
 #import "Connection.h"
 #import "Utils.h"
+#import "GLNetworkPath.h"
 
 #import <VideoToolbox/VideoToolbox.h>
 
@@ -428,7 +429,9 @@ void ClSetControllerLED(uint16_t controllerNumber, uint8_t r, uint8_t g, uint8_t
     // need to check for that here.
     _streamConfig.encryptionFlags = ENCFLG_ALL;
     
-    if ([Utils isActiveNetworkVPN]) {
+    GLNetworkPathKind pathKind = [GLNetworkPath current].kind;
+    if (pathKind == GLNetworkPathVPN ||
+        (pathKind == GLNetworkPathUnknown && [Utils isActiveNetworkVPN])) {
         // Force remote streaming mode when a VPN is connected
         _streamConfig.streamingRemotely = STREAM_CFG_REMOTE;
         _streamConfig.packetSize = 1024;
@@ -478,6 +481,10 @@ void ClSetControllerLED(uint16_t controllerNumber, uint8_t r, uint8_t g, uint8_t
 -(void) main
 {
     [initLock lock];
+    // GameLink: at home, every stream socket stays on the home network's
+    // interface; otherwise (VPN) the system routes them.
+    GLNetworkPath* path = [GLNetworkPath current];
+    LiSetBoundInterface(path.kind == GLNetworkPathHome ? path.interfaceIndex : 0);
     LiStartConnection(&_serverInfo,
                       &_streamConfig,
                       &_clCallbacks,
