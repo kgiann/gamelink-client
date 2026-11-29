@@ -1552,7 +1552,10 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
     
     // If we didn't find a gamepad present and we have a keyboard or mouse, turn
     // the on-screen controls off to get the overlays out of the way.
-    if (level == OnScreenControlsLevelFull && [ControllerSupport hasKeyboardOrMouse]) {
+    // GameLink: not on iPhone, which reports a mouse with none attached (seen on an
+    // iPhone 17 Pro, likely from iPhone Mirroring); a phone is played by touch.
+    if (level == OnScreenControlsLevelFull && [ControllerSupport hasKeyboardOrMouse] &&
+        UIDevice.currentDevice.userInterfaceIdiom != UIUserInterfaceIdiomPhone) {
         level = OnScreenControlsLevelOff;
         
         // Ensure the virtual gamepad disappears to avoid confusing some games.
@@ -1561,6 +1564,22 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
         LiSendMultiControllerEvent(0, 0, 0, 0, 0, 0, 0, 0, 0);
     }
     
+    // Why the on-screen controls are what they are (GameLink: they did not
+    // show on an iPhone with no controller).
+    NSMutableArray* names = [NSMutableArray array];
+    for (GCController* controller in [GCController controllers]) {
+        [names addObject:[NSString stringWithFormat:@"%@ (%@)", controller.vendorName ?: @"?", controller.productCategory ?: @"?"]];
+    }
+    BOOL keyboard = NO, mouse = NO;
+    if (@available(iOS 14.0, tvOS 14.0, *)) {
+        keyboard = GCKeyboard.coalescedKeyboard != nil;
+        mouse = GCMouse.mice.count > 0;
+        for (GCMouse* m in GCMouse.mice) {
+            [names addObject:[NSString stringWithFormat:@"mouse %@", m.vendorName ?: @"?"]];
+        }
+    }
+    Log(LOG_I, @"On-screen controls (auto): level %d; devices: %@; keyboard %d, mouse %d",
+        (int)level, names.count > 0 ? [names componentsJoinedByString:@", "] : @"none", keyboard, mouse);
     [_osc setLevel:level];
 }
 
