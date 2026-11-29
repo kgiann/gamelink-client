@@ -863,6 +863,18 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
     }
 }
 
+// Whether a keyboard or mouse makes Auto hide the on-screen controls. GameLink:
+// not on iPhone, which reports a mouse with none attached (an iPhone 17 Pro:
+// "CoreDevice touchscreenGesture", from its developer connection to a Mac); a
+// phone is played by touch.
++(BOOL) keyboardOrMouseHidesOnScreenControls {
+#if TARGET_OS_TV
+    return [ControllerSupport hasKeyboardOrMouse];
+#else
+    return UIDevice.currentDevice.userInterfaceIdiom != UIUserInterfaceIdiomPhone && [ControllerSupport hasKeyboardOrMouse];
+#endif
+}
+
 +(BOOL) hasKeyboardOrMouse {
     if (@available(iOS 14.0, tvOS 14.0, *)) {
         return GCMouse.mice.count > 0 || GCKeyboard.coalescedKeyboard != nil;
@@ -1552,11 +1564,7 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
     
     // If we didn't find a gamepad present and we have a keyboard or mouse, turn
     // the on-screen controls off to get the overlays out of the way.
-    // GameLink: not on iPhone, which reports a mouse with none attached (seen on an
-    // iPhone 17 Pro: "CoreDevice touchscreenGesture", from its developer
-    // connection to a Mac); a phone is played by touch.
-    if (level == OnScreenControlsLevelFull && [ControllerSupport hasKeyboardOrMouse] &&
-        UIDevice.currentDevice.userInterfaceIdiom != UIUserInterfaceIdiomPhone) {
+    if (level == OnScreenControlsLevelFull && [ControllerSupport keyboardOrMouseHidesOnScreenControls]) {
         level = OnScreenControlsLevelOff;
         
         // Ensure the virtual gamepad disappears to avoid confusing some games.
@@ -1688,7 +1696,7 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
     // Even if no gamepads are present, we will always count one if OSC is enabled,
     // or it's set to auto and no keyboard or mouse is present. Absolute touch mode
     // disables the OSC.
-    if (level != OnScreenControlsLevelOff && (![ControllerSupport hasKeyboardOrMouse] || level != OnScreenControlsLevelAuto) && !settings.absoluteTouchMode) {
+    if (level != OnScreenControlsLevelOff && (![ControllerSupport keyboardOrMouseHidesOnScreenControls] || level != OnScreenControlsLevelAuto) && !settings.absoluteTouchMode) {
         mask |= 0x1;
     }
     
@@ -1722,7 +1730,10 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
     _oscController.playerIndex = 0;
 
     DataManager* dataMan = [[DataManager alloc] init];
-    _oscEnabled = (OnScreenControlsLevel)[[dataMan getSettings].onscreenControls integerValue] != OnScreenControlsLevelOff;
+    TemporarySettings* oscSettings = [dataMan getSettings];
+    // Absolute touch mode turns the on-screen controls off (StreamView).
+    _oscEnabled = (OnScreenControlsLevel)[oscSettings.onscreenControls integerValue] != OnScreenControlsLevelOff &&
+                  !oscSettings.absoluteTouchMode;
     
     Log(LOG_I, @"Number of supported controllers connected: %d", [ControllerSupport getGamepadCount]);
     Log(LOG_I, @"Multi-controller: %d", _multiController);
@@ -1894,6 +1905,18 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
     return reported;
 }
 
+// iPhone and iPad: the on-screen controls are player 1 while no controller is
+// connected and they are showing. Reported at the start like a physical pad, so
+// the host's pad (and Steam's) exists before the first tap; otherwise the
+// first taps only create it.
+-(BOOL) oscOwnsPad
+{
+    if (!_oscEnabled || _controllers.count > 0) {
+        return NO;
+    }
+    return _osc == nil || [_osc getLevel] != OnScreenControlsLevelOff;
+}
+
 -(void) reportPendingArrivals:(int)attempt
 {
     BOOL pending = NO;
@@ -1904,7 +1927,7 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
             pending = YES;
         }
     }
-    if (_remoteOwnsPad && ![self reportControllerArrivalLocked:_oscController]) {
+    if ((_remoteOwnsPad || [self oscOwnsPad]) && ![self reportControllerArrivalLocked:_oscController]) {
         pending = YES;
     }
     
