@@ -57,9 +57,8 @@
     if (key.modifierFlags & UIKeyModifierControl) {
         modifierFlags |= MODIFIER_CTRL;
     }
-    if (key.modifierFlags & UIKeyModifierCommand) {
-        modifierFlags |= MODIFIER_META;
-    }
+    // GameLink: Command is never sent as the Windows key, which would open the
+    // Start menu on the host (Command shortcuts belong to the Mac).
     
     // This converts UIKeyboardHIDUsage values to Win32 VK_* values
     // https://docs.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes
@@ -258,6 +257,11 @@
         }
     }
     
+    if (keyCode == 0x5B || keyCode == 0x5C) {
+        // GameLink: the Command keys (VK_LWIN / VK_RWIN) stay on this device.
+        return true;
+    }
+    
     LiSendKeyboardEvent(0x8000 | keyCode,
                         down ? KEY_ACTION_DOWN : KEY_ACTION_UP,
                         modifierFlags);
@@ -439,8 +443,7 @@
 }
 
 + (void) addMetaModifier:(struct KeyEvent*)event {
-    event->modifier = MODIFIER_META;
-    event->modifierKeycode = 0x5B;
+    // GameLink: no Windows key on the host (it opens the Start menu).
 }
 
 + (void) addAltModifier:(struct KeyEvent*)event {

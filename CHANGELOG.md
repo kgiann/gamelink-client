@@ -5,6 +5,12 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
 
 ## [main]
 
+### No Windows key
+- Was: Command on a Mac or iPad keyboard went to the host as the Windows key and opened the Start menu.
+- Now: the Command keys and the Command modifier are never sent (`KeyboardSupport`), and the on-screen keyboard's
+  bar has no Windows key button.
+- Checked: builds; on the Mac against g1 (see the mouse mode entry).
+
 ### Mouse mode and keyboard, only when asked for
 - Was: on the Mac the stream captured the pointer for the whole stream although the host ignored the mouse: the
   cursor vanished and only ⌃⌥⇧M, ⌃⌥⇧Q or ⌘Tab got it back. There was no way to use a cursor on the host at all.
