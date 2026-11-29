@@ -94,4 +94,12 @@
     }];
 }
 
+- (void)sendPads:(NSString*)padsValue completion:(void (^)(NSInteger, NSString*))completion {
+    [self perform:^NSURLRequest*(HttpManager* manager) {
+        return [manager newGameLinkPadsRequest:padsValue];
+    } completion:^(GLHostAnswer* answer, NSString* error) {
+        completion(answer.statusCode, error);
+    }];
+}
+
 @end

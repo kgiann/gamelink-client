@@ -5,6 +5,23 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
 
 ## [main]
 
+### Controllers have names and a player order
+- Was: two controllers of the same kind looked the same everywhere ("Pro Controller"); button mapping and host type
+  were saved per model; player numbers followed connection order.
+- Now: each physical controller has its own record (`GLControllerRegistry`, `GLControllerTracker`) with a name
+  (starts as the name tvOS gives it), its own mapping and host type (old per-model settings are copied in), and a
+  place in the player order. Settings > Controllers lists players and other controllers; a controller's screen has
+  Name, Player Order, Identify (rumble, blinking player lights), This Is (fix a mix-up of two same-model pads) and
+  Forget (`GLControllerDetailViewController`). Recognition uses Apple's private `persistentIdentifier`, which on the
+  Apple TV holds the pad's Bluetooth address, so two pads of the same model are told apart; without it, by model. Streams give pads host slots
+  in player order and the stream menu shows "Players: 1 8BitDo · 2 GameSir". The host is told each pad's id, name
+  and Bluetooth address (`GET /gamelink/pads`, arrival waits up to 1 s; an older host ignores it).
+- On tvOS the controller screens no longer draw a second (grey) highlight or act twice on A/B: the focus engine
+  navigates and `GLControllerNavigator` only captures a pressed button; on the mapping screen A on a row asks for
+  the button (`GLControllerRemapViewController`).
+- Checked: 84 tests (15 new); tvOS, iOS and Mac Catalyst builds; tvOS simulator screens; on the Apple TV
+  the 8BitDo's id is its Bluetooth address (GameSir not yet compared).
+
 ### Back cancels connecting on Apple TV
 - Was: on the stream's connecting screen Back went to the host as B and the tip said to use Play/Pause; on the first
   screen Back left the app mid-connect; the connecting screen had its own older look.

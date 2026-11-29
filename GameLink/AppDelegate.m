@@ -9,6 +9,7 @@
 #import "GLTopShelfModel.h"
 #import "GLTopShelfBridge.h"
 #endif
+#import "GLControllerTracker.h"
 
 // Scene delegate for the single window scene. UIKit creates the window from
 // UISceneStoryboardFile (Info.plist UIApplicationSceneManifest) and assigns it
@@ -82,6 +83,8 @@ static NSString* DB_NAME = @"GameLink_iOS.sqlite";
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
     // The window is created per scene by GLSceneDelegate (UIScene life cycle,
     // required for apps built with the iOS/tvOS 27 SDK).
+    // Which saved controller each connected pad is, and their player lights.
+    [[GLControllerTracker sharedTracker] start];
     return YES;
 }
 

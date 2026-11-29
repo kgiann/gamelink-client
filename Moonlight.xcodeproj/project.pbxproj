@@ -50,6 +50,8 @@
 		367937E5F7B7FB0CC719EA4E /* GLSteamLibrary.m in Sources */ = {isa = PBXBuildFile; fileRef = CCC9EFA9683811C7CC84CEC5 /* GLSteamLibrary.m */; };
 		370C4CEF47594DB39387E31E /* libavcodec.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 98882A0A2AF60F9000C5A11C /* libavcodec.a */; };
 		3A02683045C2CE78813D122B /* GLControllerListViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = F9E342E19ACDD7D01BF3B7D8 /* GLControllerListViewController.m */; };
+		77A35F97C170ECE185395F3E /* GLControllerDetailViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 83CB9A1C18FBDB5EB04BE872 /* GLControllerDetailViewController.m */; };
+		5572BCFAD089E424C9ACF1C0 /* GLControllerDetailViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 83CB9A1C18FBDB5EB04BE872 /* GLControllerDetailViewController.m */; };
 		3D45709AB573F0BFDC75639C /* GLSteamLibrary.m in Sources */ = {isa = PBXBuildFile; fileRef = CCC9EFA9683811C7CC84CEC5 /* GLSteamLibrary.m */; };
 		4135326F91D4E811C2857A69 /* TemporaryHost.m in Sources */ = {isa = PBXBuildFile; fileRef = 98D5856C1C0EA79600F6CC00 /* TemporaryHost.m */; };
 		42939E84A98FFDD7EDAC66E0 /* Limelight.xcdatamodeld in Sources */ = {isa = PBXBuildFile; fileRef = FB290D0519B2C406004C83CF /* Limelight.xcdatamodeld */; };
@@ -79,6 +81,10 @@
 		71069F3A6316D16F0BE0BD0F /* libSDL2.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 98181BE82791275D00E43572 /* libSDL2.a */; };
 		71FA8E79A27305342A137EF2 /* Controller.m in Sources */ = {isa = PBXBuildFile; fileRef = 9897B6A0221260EF00966419 /* Controller.m */; };
 		73241FAB47FF419A436A5A89 /* ControllerButtonRemap.m in Sources */ = {isa = PBXBuildFile; fileRef = 96B12B02C45B5C1BE9800319 /* ControllerButtonRemap.m */; };
+		C8930896E8C185B7F0B35C24 /* GLControllerTracker.m in Sources */ = {isa = PBXBuildFile; fileRef = BB61429F3E71A439FC4932B5 /* GLControllerTracker.m */; };
+		762C0100A9F5569FAFD2DEE8 /* GLControllerTracker.m in Sources */ = {isa = PBXBuildFile; fileRef = BB61429F3E71A439FC4932B5 /* GLControllerTracker.m */; };
+		9F10ED298D895C2A8E43857E /* GLControllerRegistry.m in Sources */ = {isa = PBXBuildFile; fileRef = 7CB0834D57A0851A1F4E0348 /* GLControllerRegistry.m */; };
+		BBDEA275A0AF4066C7382759 /* GLControllerRegistry.m in Sources */ = {isa = PBXBuildFile; fileRef = 7CB0834D57A0851A1F4E0348 /* GLControllerRegistry.m */; };
 		759ABE32B5A4F52901FA7E61 /* MDNSManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89461219F646E200339C8A /* MDNSManager.m */; };
 		764EDA8F47C99635570FE268 /* ControllerSupport.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89460B19F646E200339C8A /* ControllerSupport.m */; };
 		783C173A8090CCF9B7BA33ED /* X1Kit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9896219623D15C7000211983 /* X1Kit.swift */; };
@@ -228,12 +234,18 @@
 /* Begin PBXFileReference section */
 		20EB23EB96954CF62B06F658 /* GLLaunchViewController.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLLaunchViewController.m; sourceTree = "<group>"; };
 		2CE2B317D8F49941D451D176 /* GLConnectionSettingsViewController.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLConnectionSettingsViewController.m; sourceTree = "<group>"; };
+		A9C43532A55AAE7629EC634E /* GLControllerRegistry.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLControllerRegistry.h; sourceTree = "<group>"; };
+		7CB0834D57A0851A1F4E0348 /* GLControllerRegistry.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLControllerRegistry.m; sourceTree = "<group>"; };
+		496EC2367580C71663E83C1E /* GLControllerTracker.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLControllerTracker.h; sourceTree = "<group>"; };
+		BB61429F3E71A439FC4932B5 /* GLControllerTracker.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLControllerTracker.m; sourceTree = "<group>"; };
 		2D1E84742327F1E74E5B681D /* ControllerButtonRemap.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = ControllerButtonRemap.h; sourceTree = "<group>"; };
 		31D2874E75685DE477CBCA02 /* GLTopShelfLoader.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLTopShelfLoader.m; sourceTree = "<group>"; };
 		387BF410D65F3D530B91AA94 /* GameLink-Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = "GameLink-Info.plist"; sourceTree = "<group>"; };
 		465C9CAD54D97BDDE4538791 /* GLHostActionsClient.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLHostActionsClient.h; sourceTree = "<group>"; };
 		4BFA2DD33A936FC5BC1DA033 /* GLControllerRemapViewController.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLControllerRemapViewController.h; sourceTree = "<group>"; };
 		4F3ADBA343D0585F045FED54 /* GLControllerListViewController.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLControllerListViewController.h; sourceTree = "<group>"; };
+		701899D1D81211BAD71E4995 /* GLControllerDetailViewController.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLControllerDetailViewController.h; sourceTree = "<group>"; };
+		83CB9A1C18FBDB5EB04BE872 /* GLControllerDetailViewController.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLControllerDetailViewController.m; sourceTree = "<group>"; };
 		566E9D2B2770B23A00EF7BFE /* Moonlight v1.7.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = "Moonlight v1.7.xcdatamodel"; sourceTree = "<group>"; };
 		5B16A1374FCBFCFA2641BC26 /* GLTopShelfModel.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLTopShelfModel.h; sourceTree = "<group>"; };
 		5C4940F370E06CCFD1EA6518 /* GLHostActionsClient.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLHostActionsClient.m; sourceTree = "<group>"; };
@@ -493,6 +505,8 @@
 				F1D9EA65D097F0FEDEE5E9F1 /* GameLinkLaunch.storyboard */,
 				4F3ADBA343D0585F045FED54 /* GLControllerListViewController.h */,
 				F9E342E19ACDD7D01BF3B7D8 /* GLControllerListViewController.m */,
+				701899D1D81211BAD71E4995 /* GLControllerDetailViewController.h */,
+				83CB9A1C18FBDB5EB04BE872 /* GLControllerDetailViewController.m */,
 				4BFA2DD33A936FC5BC1DA033 /* GLControllerRemapViewController.h */,
 				662DEE04CE2CB501798E6EF3 /* GLControllerRemapViewController.m */,
 				90C56C2DDA32FE7B9C7B0395 /* GLControllerNavigator.m */,
@@ -686,6 +700,10 @@
 				988FCD3F293B091B003050E2 /* KeyboardInputField.h */,
 				988FCD40293B091B003050E2 /* KeyboardInputField.m */,
 				2D1E84742327F1E74E5B681D /* ControllerButtonRemap.h */,
+				496EC2367580C71663E83C1E /* GLControllerTracker.h */,
+				BB61429F3E71A439FC4932B5 /* GLControllerTracker.m */,
+				A9C43532A55AAE7629EC634E /* GLControllerRegistry.h */,
+				7CB0834D57A0851A1F4E0348 /* GLControllerRegistry.m */,
 				6BC7339C68EF5E4FE88CF9E4 /* SelectHoldTracker.m */,
 				80A35D376DE580F2DD9AE0C6 /* SelectHoldTracker.h */,
 				E90605AC841EEF08E0DF2F36 /* RemoteNavInput.m */,
@@ -1079,7 +1097,10 @@
 				C6BC7E1BB618E0430C942BDB /* GLConnectionSettingsViewController.m in Sources */,
 				4309E8E6EEE53A5D0FB2F2E9 /* AbsoluteTouchHandler.m in Sources */,
 				73241FAB47FF419A436A5A89 /* ControllerButtonRemap.m in Sources */,
+				C8930896E8C185B7F0B35C24 /* GLControllerTracker.m in Sources */,
+				9F10ED298D895C2A8E43857E /* GLControllerRegistry.m in Sources */,
 				788784B734A64C1AF13867C2 /* GLControllerListViewController.m in Sources */,
+				77A35F97C170ECE185395F3E /* GLControllerDetailViewController.m in Sources */,
 				EB2B733FAD551B959491ACB3 /* GLControllerRemapViewController.m in Sources */,
 				E365D3ED4F11556C8A819859 /* GLControllerNavigator.m in Sources */,
 				5C1F6627FDF9407684366776 /* GLSteamLibrary.m in Sources */,
@@ -1137,11 +1158,14 @@
 				821AE2AFA6D4ABFF866A52B2 /* VideoDecoderRenderer.m in Sources */,
 				86D880F230461E5A009F1151 /* GLSettingsViewController.m in Sources */,
 				CB5C6417DC73A6CA5E2E6826 /* ControllerButtonRemap.m in Sources */,
+				762C0100A9F5569FAFD2DEE8 /* GLControllerTracker.m in Sources */,
+				BBDEA275A0AF4066C7382759 /* GLControllerRegistry.m in Sources */,
 				E527B38697F2A4C07EA9E703 /* AppDelegate.m in Sources */,
 				81147D2DEAB1D776D801B800 /* main.m in Sources */,
 				0BE3E9611440152A46F2098A /* GLLaunchViewController.m in Sources */,
 				5C93E4E50F0B574259F43952 /* GLConnectionSettingsViewController.m in Sources */,
 				3A02683045C2CE78813D122B /* GLControllerListViewController.m in Sources */,
+				5572BCFAD089E424C9ACF1C0 /* GLControllerDetailViewController.m in Sources */,
 				50F2FBD7D83C85CC28857AC9 /* GLControllerRemapViewController.m in Sources */,
 				B7790568D99C6AA1096537D5 /* GLControllerNavigator.m in Sources */,
 				367937E5F7B7FB0CC719EA4E /* GLSteamLibrary.m in Sources */,

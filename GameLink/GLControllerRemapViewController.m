@@ -201,6 +201,7 @@
     BOOL _capturing;
     UIView* _captureOverlay;
     UILabel* _captureLabel;
+    NSMutableSet<NSNumber*>* _swallowedPresses;   // tvOS: UIPressType values
 }
 
 - (instancetype)initWithControllerKey:(NSString *)key displayName:(NSString *)name {
@@ -210,6 +211,7 @@
         _name = [name copy];
         _outputs = [ControllerButtonRemap remappableButtons];
         _mapping = [[ControllerButtonRemap mappingForControllerKey:key] mutableCopy];
+        _swallowedPresses = [NSMutableSet set];
     }
     return self;
 }
@@ -314,9 +316,14 @@
     NSIndexPath* indexPath = [self isTypeRow:row]
         ? [NSIndexPath indexPathForRow:0 inSection:1]
         : [NSIndexPath indexPathForRow:row inSection:0];
+#if !TARGET_OS_TV
+    // tvOS shows the focus instead (a selection would be a second highlight)
     [self.tableView selectRowAtIndexPath:indexPath
                                 animated:NO
                           scrollPosition:UITableViewScrollPositionMiddle];
+#else
+    (void)indexPath;
+#endif
 }
 
 #pragma mark - Capture mode
@@ -383,6 +390,56 @@
 - (void)captureCancelTapped {
     [self endCapture];
 }
+
+#if TARGET_OS_TV
+// While waiting for a button, Select and Menu (the controller's A and B to the
+// focus engine) are the answer, not a selection or Back. A press swallowed when
+// it began is swallowed when it ends too, even though the captured button has
+// ended the capture by then. Menu from the Siri Remote (which the capture does
+// not see) cancels.
+- (void)pressesBegan:(NSSet<UIPress*>*)presses withEvent:(UIPressesEvent*)event {
+    NSMutableSet<UIPress*>* passOn = [NSMutableSet set];
+    for (UIPress* press in presses) {
+        if (_capturing && (press.type == UIPressTypeMenu || press.type == UIPressTypeSelect)) {
+            [_swallowedPresses addObject:@(press.type)];
+        } else {
+            [passOn addObject:press];
+        }
+    }
+    if (passOn.count > 0) {
+        [super pressesBegan:passOn withEvent:event];
+    }
+}
+
+- (NSSet<UIPress*>*)endSwallowedPresses:(NSSet<UIPress*>*)presses {
+    NSMutableSet<UIPress*>* passOn = [NSMutableSet set];
+    for (UIPress* press in presses) {
+        if ([_swallowedPresses containsObject:@(press.type)]) {
+            [_swallowedPresses removeObject:@(press.type)];
+            if (_capturing && press.type == UIPressTypeMenu) {
+                [self endCapture];
+            }
+        } else {
+            [passOn addObject:press];
+        }
+    }
+    return passOn;
+}
+
+- (void)pressesEnded:(NSSet<UIPress*>*)presses withEvent:(UIPressesEvent*)event {
+    NSSet<UIPress*>* passOn = [self endSwallowedPresses:presses];
+    if (passOn.count > 0) {
+        [super pressesEnded:passOn withEvent:event];
+    }
+}
+
+- (void)pressesCancelled:(NSSet<UIPress*>*)presses withEvent:(UIPressesEvent*)event {
+    NSSet<UIPress*>* passOn = [self endSwallowedPresses:presses];
+    if (passOn.count > 0) {
+        [super pressesCancelled:passOn withEvent:event];
+    }
+}
+#endif
 
 #pragma mark - GLControllerNavigatorDelegate
 
@@ -537,6 +594,18 @@
         [self showTypePicker];
         return;
     }
+
+    if (_capturing) {
+        return;
+    }
+#if TARGET_OS_TV
+    // With a controller: press the physical button (the focus engine's select
+    // is the controller's A). With the remote only: pick from a list.
+    if (_navigator.hasController) {
+        [self beginCaptureForRow:indexPath.row];
+        return;
+    }
+#endif
 
     int output = [_outputs[indexPath.row][@"flag"] intValue];
 

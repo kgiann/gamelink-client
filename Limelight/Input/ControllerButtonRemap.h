@@ -24,7 +24,7 @@ NS_ASSUME_NONNULL_BEGIN
 // Human-readable name for a flag value (0 == "None").
 + (NSString *)nameForFlag:(int)flag;
 
-// Stable identity for a gamepad (vendor name + product category).
+// Settings key for a gamepad: its GLControllerRegistry record id.
 + (NSString *)keyForGamepad:(GCController *)controller;
 
 // Loads the saved source-flag -> target-flag mapping for a controller key.
@@ -38,9 +38,6 @@ NS_ASSUME_NONNULL_BEGIN
 
 // Removes any saved mapping for a controller key.
 + (void)clearMappingForControllerKey:(NSString *)key;
-
-// All controller keys that currently have a saved mapping or type override.
-+ (NSArray<NSString *> *)savedControllerKeys;
 
 // Controller type reported to the host (LI_CTYPE_*). The host picks the
 // virtual pad it emulates from it: Nintendo -> Switch Pro, PlayStation ->

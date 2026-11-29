@@ -347,6 +347,17 @@
     return [self createRequestFromString:urlString timeout:NORMAL_TIMEOUT_SEC];
 }
 
+- (NSURLRequest*) newGameLinkPadsRequest:(NSString*)padsValue {
+    if (![self ensureHttpsUrlPopulated:NO]) {
+        return nil;
+    }
+    
+    // Which physical controller each pad is (base64url JSON, URL safe as is).
+    NSString* urlString = [NSString stringWithFormat:@"%@/gamelink/pads?uniqueid=%@&pads=%@",
+                           _baseHTTPSURL, _uniqueId, padsValue];
+    return [self createRequestFromString:urlString timeout:SHORT_TIMEOUT_SEC];
+}
+
 - (NSString*) bytesToHex:(NSData*)data {
     const unsigned char* bytes = [data bytes];
     NSMutableString *hex = [[NSMutableString alloc] init];

@@ -9,6 +9,8 @@
 #import "ControllerSupport.h"
 #import "Controller.h"
 #import "ControllerButtonRemap.h"
+#import "GLControllerTracker.h"
+#import "GLHostActionsClient.h"
 #import "SelectHoldTracker.h"
 #import "RemoteNavTracker.h"
 
@@ -33,6 +35,8 @@ static const double MOUSE_SPEED_DIVISOR = 1.25;
 // How long to keep retrying controller arrival after the connection is up
 #define ARRIVAL_RETRY_INTERVAL_MS 500
 #define ARRIVAL_MAX_RETRIES       10
+// How long a controller's arrival waits for the host to take the pads table.
+#define PADS_TABLE_WAIT_MS        1000
 
 @implementation ControllerSupport {
     id _controllerConnectObserver;
@@ -57,6 +61,15 @@ static const double MOUSE_SPEED_DIVISOR = 1.25;
     Controller *_oscController;
     // The remote reported player 1 as a pad of its own (no controller there).
     BOOL _remoteOwnsPad;
+
+    // GameLink: the host has been told (or did not answer within
+    // PADS_TABLE_WAIT_MS) which controller each pad is (/gamelink/pads).
+    // Physical pads' arrivals wait for it, so the host knows the controller
+    // before it creates the pad.
+    BOOL _padsTableSent;
+    BOOL _connected;
+    NSUInteger _padsGeneration;
+    GLHostActionsClient* _hostClient;
     
 #define EMULATING_SELECT     0x1
 #define EMULATING_SPECIAL    0x2
@@ -1134,6 +1147,11 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
     }
 #endif
 
+    // Physical pads wait until the host has the pads table (sendPadsTableThen:)
+    if (controller && !_padsTableSent) {
+        return NO;
+    }
+
     // Report the new controller to the host
     // NB: This will fail if the connection hasn't been fully established yet
     // and we will try again later.
@@ -1668,6 +1686,13 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
     _multiController = streamConfig.multiController;
     _swapABXYButtons = streamConfig.swapABXYButtons;
     _delegate = delegate;
+    _hostClient = [[GLHostActionsClient alloc] initWithStreamConfig:streamConfig];
+
+    // Player order: connected pads take slots in the order the user chose
+    // (GameLink Settings > Controllers). The stream owns playerIndex from here.
+    GLControllerTracker* tracker = [GLControllerTracker sharedTracker];
+    [tracker start];
+    tracker.streamActive = YES;
 
     _oscController = [[Controller alloc] init];
     _oscController.playerIndex = 0;
@@ -1678,7 +1703,7 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
     Log(LOG_I, @"Number of supported controllers connected: %d", [ControllerSupport getGamepadCount]);
     Log(LOG_I, @"Multi-controller: %d", _multiController);
     
-    for (GCController* controller in [GCController controllers]) {
+    for (GCController* controller in tracker.connectedControllersInPlayerOrder) {
         if ([ControllerSupport isSupportedGamepad:controller]) {
             [self assignController:controller];
             [self registerControllerCallbacks:controller];
@@ -1713,9 +1738,15 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
             // Register callbacks on the new controller
             [self registerControllerCallbacks:controller];
             
-            // Report the controller arrival to the host if we're connected.
-            // If the stream isn't up yet, connectionEstablished reports it.
-            [self reportControllerArrivalLocked:limeController];
+            // Report the controller arrival to the host if we're connected,
+            // once the host knows which controller it is. If the stream isn't
+            // up yet, connectionEstablished reports it.
+            if (self->_connected) {
+                __weak ControllerSupport* weakSelf = self;
+                [self sendPadsTableThen:^{
+                    [weakSelf reportControllerArrivalLocked:limeController];
+                }];
+            }
             
             // Re-evaluate the on-screen control mode
             [self updateAutoOnScreenControlMode];
@@ -1842,7 +1873,9 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
 -(void) reportPendingArrivals:(int)attempt
 {
     BOOL pending = NO;
-    for (Controller* controller in [_controllers allValues]) {
+    // In slot order, so the host creates (and Steam numbers) the pads in player order
+    for (NSNumber* slot in [[_controllers allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
+        Controller* controller = _controllers[slot];
         if (![self reportControllerArrivalLocked:controller]) {
             pending = YES;
         }
@@ -1872,8 +1905,72 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
     // the first input, so its virtual pads (with the right type and battery
     // state) exist as soon as the stream starts.
     Log(LOG_I, @"Connection established, reporting %lu controller(s)", (unsigned long)_controllers.count);
+    _connected = YES;
     [self claimPadForRemote];
-    [self reportPendingArrivals:0];
+    __weak ControllerSupport* weakSelf = self;
+    [self sendPadsTableThen:^{
+        [weakSelf reportPendingArrivals:0];
+    }];
+}
+
+// Tells the host which controller each pad is (GET /gamelink/pads, ignored by
+// a host without it), then runs `then` on the main thread: when the host
+// answers or after PADS_TABLE_WAIT_MS, whichever comes first. Physical pads'
+// arrivals are held until then.
+-(void) sendPadsTableThen:(void (^)(void))then
+{
+    NSMutableArray<NSDictionary*>* entries = [NSMutableArray array];
+    for (NSNumber* slot in [[_controllers allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
+        Controller* controller = _controllers[slot];
+        GLControllerRecord* record = [[GLControllerTracker sharedTracker] recordForController:controller.gamepad];
+        if (record == nil) {
+            continue;
+        }
+        NSMutableDictionary* entry = [@{
+            @"index": @([self hostIndexForController:controller]),
+            @"id": record.identifier,
+            @"name": record.name,
+            @"type": @([ControllerButtonRemap reportedTypeForGamepad:controller.gamepad]),
+        } mutableCopy];
+        // The real controller's address: the host can give its pad the same
+        // one, so Steam keeps that controller's name and settings.
+        NSString* address = [GLControllerRegistry bluetoothAddressFromDeviceID:record.deviceID];
+        if (address != nil) {
+            entry[@"address"] = address;
+        }
+        [entries addObject:entry];
+        if (!_multiController) {
+            break;   // every pad is player 1; only the first is reported
+        }
+    }
+    if (entries.count == 0) {
+        _padsTableSent = YES;
+        then();
+        return;
+    }
+
+    _padsTableSent = NO;
+    NSUInteger generation = ++_padsGeneration;
+    __weak ControllerSupport* weakSelf = self;
+    void (^finish)(NSString*) = ^(NSString* how) {
+        ControllerSupport* strongSelf = weakSelf;
+        if (strongSelf == nil || strongSelf->_padsGeneration != generation || strongSelf->_padsTableSent) {
+            return;
+        }
+        Log(LOG_I, @"Pads table: %@", how);
+        strongSelf->_padsTableSent = YES;
+        then();
+    };
+    for (NSDictionary* entry in entries) {
+        Log(LOG_I, @"Pads table: player %d is \"%@\" (%@, %@)", [entry[@"index"] intValue] + 1, entry[@"name"], entry[@"id"],
+            entry[@"address"] ?: @"no address");
+    }
+    [_hostClient sendPads:[GLControllerRegistry padsQueryValueForEntries:entries] completion:^(NSInteger statusCode, NSString* error) {
+        finish(error == nil ? @"host took it" : [NSString stringWithFormat:@"host did not take it (%ld)", (long)statusCode]);
+    }];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, PADS_TABLE_WAIT_MS * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+        finish(@"no answer in time");
+    });
 }
 
 -(void) cleanup
@@ -1893,6 +1990,7 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
     _keyboardDisconnectObserver = nil;
     
     _controllerNumbers = 0;
+    _connected = NO;
     
     for (Controller* controller in [_controllers allValues]) {
         [self cleanupControllerHaptics:controller];
@@ -1912,6 +2010,9 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
             [self unregisterMouseCallbacks:mouse];
         }
     }
+
+    // Player lights go back to showing the player order
+    [GLControllerTracker sharedTracker].streamActive = NO;
 }
 
 @end

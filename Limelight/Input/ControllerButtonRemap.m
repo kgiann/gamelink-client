@@ -4,13 +4,13 @@
 //
 
 #import "ControllerButtonRemap.h"
+#import "GLControllerTracker.h"
 #include "Limelight.h"
 
-// NSUserDefaults key holding a dictionary of controllerKey -> (sourceFlagString -> targetFlagNumber)
-static NSString* const kMappingsDefaultsKey = @"GLControllerMappings";
-
-// NSUserDefaults key holding a dictionary of controllerKey -> LI_CTYPE_* override
-static NSString* const kTypesDefaultsKey = @"GLControllerTypes";
+// NSUserDefaults keys holding dictionaries of controllerKey (a record id, see
+// GLControllerRegistry) -> (sourceFlagString -> targetFlagNumber), and -> LI_CTYPE_* override
+#define kMappingsDefaultsKey GLControllerMappingsDefaultsKey
+#define kTypesDefaultsKey GLControllerTypesDefaultsKey
 
 const NSInteger GLControllerTypeAuto = -1;
 
@@ -109,12 +109,13 @@ static uint8_t controllerTypeForStrings(NSString* productCategory, NSString* ven
 }
 
 + (NSString *)keyForGamepad:(GCController *)controller {
-    NSString* vendor = controller.vendorName ?: @"Controller";
-    NSString* category = @"";
-    if (@available(iOS 14.0, tvOS 14.0, *)) {
-        category = controller.productCategory ?: @"";
+    // The controller's own record, so each physical controller keeps its own
+    // settings (new records start with what the model had before).
+    GLControllerRecord* record = [[GLControllerTracker sharedTracker] recordForController:controller];
+    if (record != nil) {
+        return record.identifier;
     }
-    return [NSString stringWithFormat:@"%@|%@", vendor, category];
+    return [[GLControllerTracker sharedTracker] traitsForController:controller].modelKey;
 }
 
 + (NSDictionary<NSNumber *, NSNumber *> *)mappingForControllerKey:(NSString *)key {
@@ -172,14 +173,6 @@ static uint8_t controllerTypeForStrings(NSString* productCategory, NSString* ven
 
 + (void)clearMappingForControllerKey:(NSString *)key {
     [self saveMapping:@{} forControllerKey:key];
-}
-
-+ (NSArray<NSString *> *)savedControllerKeys {
-    NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
-    NSMutableOrderedSet<NSString *>* keys = [NSMutableOrderedSet orderedSet];
-    [keys addObjectsFromArray:[defaults dictionaryForKey:kMappingsDefaultsKey].allKeys ?: @[]];
-    [keys addObjectsFromArray:[defaults dictionaryForKey:kTypesDefaultsKey].allKeys ?: @[]];
-    return keys.array;
 }
 
 #pragma mark - Controller type

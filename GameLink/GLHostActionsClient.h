@@ -33,6 +33,10 @@ NS_ASSUME_NONNULL_BEGIN
 // statusCode is the host's (404 when the host does not have the endpoint).
 - (void)openSteamPage:(NSInteger)appId completion:(void (^)(NSInteger statusCode, NSString* _Nullable error))completion;
 
+// Tells the host which physical controller each pad is (GET /gamelink/pads,
+// GLControllerRegistry padsQueryValueForEntries:). A host without it answers 404.
+- (void)sendPads:(NSString*)padsValue completion:(void (^)(NSInteger statusCode, NSString* _Nullable error))completion;
+
 @end
 
 NS_ASSUME_NONNULL_END

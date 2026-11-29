@@ -194,6 +194,12 @@ static const float kStickRelease = 0.35f;
         return;
     }
 
+#if TARGET_OS_TV
+    // tvOS: the focus engine already moves, selects and goes back with the
+    // controller; doing it here too drew a second highlight and acted twice.
+    return;
+#endif
+
     // Navigation mode
     if ((rising & UP_FLAG) || stickEdge == -1) {
         [self dispatch:^(id<GLControllerNavigatorDelegate> d) { [d navigatorMove:-1]; }];

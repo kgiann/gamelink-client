@@ -7,7 +7,8 @@
 //  mode that reports the flag of whatever button the user presses next.
 //
 //  iOS (unlike tvOS) does not route game controllers through the UIKit focus
-//  engine, so we read the GCExtendedGamepad directly.
+//  engine, so we read the GCExtendedGamepad directly. On tvOS only capture
+//  mode is used: the focus engine does the navigation.
 //
 
 #import <Foundation/Foundation.h>

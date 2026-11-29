@@ -6,6 +6,7 @@
 #import "GLStreamMenuOverlay.h"
 #import "GLStyle.h"
 #import "GLHostActionsClient.h"
+#import "GLControllerTracker.h"
 #import "StreamConfiguration.h"
 
 #include "Limelight.h"
@@ -276,6 +277,7 @@ typedef NS_ENUM(NSInteger, GLMenuItem) {
     UILabel* _brandLabel;
     UILabel* _titleLabel;
     UILabel* _statusLabel;
+    UILabel* _playersLabel;   // "Players: 1 8BitDo · 2 GameSir"
     UIActivityIndicatorView* _spinner;
     UIScrollView* _rowScroll;
     UIStackView* _rowStack;
@@ -1054,7 +1056,12 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
     statusRow.spacing = tv ? 14 : 8;
     statusRow.alignment = UIStackViewAlignmentCenter;
 
-    UIStackView* header = [[UIStackView alloc] initWithArrangedSubviews:@[_brandLabel, _titleLabel, statusRow]];
+    _playersLabel = [[UILabel alloc] init];
+    _playersLabel.font = GLStyleFont(UIFontTextStyleCaption1, UIFontWeightRegular);
+    _playersLabel.textColor = GLColorSecondaryText();
+    _playersLabel.numberOfLines = 2;
+
+    UIStackView* header = [[UIStackView alloc] initWithArrangedSubviews:@[_brandLabel, _titleLabel, statusRow, _playersLabel]];
     header.axis = UILayoutConstraintAxisVertical;
     header.spacing = tv ? 6 : 3;
     header.translatesAutoresizingMaskIntoConstraints = NO;
@@ -1082,7 +1089,7 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
     // instead of the rows or the header.
     NSLayoutConstraint* fitRows = [_rowScroll.heightAnchor constraintEqualToAnchor:_rowStack.heightAnchor];
     fitRows.priority = UILayoutPriorityDefaultHigh - 1;
-    for (UIView* view in @[_brandLabel, _titleLabel, _statusLabel]) {
+    for (UIView* view in @[_brandLabel, _titleLabel, _statusLabel, _playersLabel]) {
         [view setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisVertical];
     }
 
@@ -1226,6 +1233,31 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
     return nil;
 }
 
+// The controllers in the stream by player (ControllerSupport gives each pad its
+// host slot as playerIndex), with the names from Settings > Controllers.
+- (NSString*)playersText {
+    NSMutableArray<GCController*>* pads = [NSMutableArray array];
+    for (GCController* controller in [GCController controllers]) {
+        if (controller.extendedGamepad != nil && controller.playerIndex != GCControllerPlayerIndexUnset) {
+            [pads addObject:controller];
+        }
+    }
+    if (pads.count == 0) {
+        return nil;
+    }
+    [pads sortUsingComparator:^NSComparisonResult(GCController* a, GCController* b) {
+        return a.playerIndex < b.playerIndex ? NSOrderedAscending : (a.playerIndex > b.playerIndex ? NSOrderedDescending : NSOrderedSame);
+    }];
+    NSMutableArray<NSString*>* parts = [NSMutableArray array];
+    for (GCController* controller in pads) {
+        GLControllerRecord* record = [[GLControllerTracker sharedTracker] recordForController:controller];
+        [parts addObject:[NSString stringWithFormat:@"%ld %@", (long)controller.playerIndex + 1,
+                          record.name ?: controller.vendorName ?: @"Controller"]];
+    }
+    return [NSString stringWithFormat:@"%@: %@", pads.count == 1 ? @"Player" : @"Players",
+            [parts componentsJoinedByString:@"  ·  "]];
+}
+
 - (void)render {
     if (_backdrop == nil) {
         return;
@@ -1236,6 +1268,9 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
     _statusLabel.text = status;
     _statusLabel.textColor = warning ? GLColorWarning() : GLColorSecondaryText();
     _statusLabel.superview.hidden = status.length == 0;
+    NSString* players = [self playersText];
+    _playersLabel.text = players;
+    _playersLabel.hidden = players.length == 0;
     if (_busy || (_loadingCaps && _caps == nil)) {
         [_spinner startAnimating];
     }
