@@ -13,6 +13,7 @@
 #import "DataManager.h"
 #import "StreamMenuOverlay.h"
 #import "GLMouseMode.h"
+#import "GLKeyboardOverlay.h"
 #import "GLStyle.h"
 #import "GLHostActionsClient.h"
 
@@ -44,6 +45,7 @@
     GLMouseMode *_mouseMode;            // GameLink mouse mode; nil in the Moonlight targets
     BOOL _hostMouseModeOn;              // what the host was last told
     RemoteNavInput* _remoteNav;         // GameLink tvOS: the Siri Remote as a gamepad
+    GLKeyboardOverlay* _keyboardOverlay; // GameLink tvOS: the compact on-screen keyboard
     StreamManager *_streamMan;
     TemporarySettings *_settings;
     NSTimer *_inactivityTimer;
@@ -87,7 +89,10 @@
 #if TARGET_OS_TV
 - (void)controllerPauseButtonPressed:(id)sender {
     // Menu on the Siri Remote (or B with the focus engine on): back out of the menu.
-    if (_menuOverlay.isOpen) {
+    if (_keyboardOverlay.isShown) {
+        [self hideKeyboardOverlay];
+    }
+    else if (_menuOverlay.isOpen) {
         [_menuOverlay cancel];
     }
     else if (!_streamStarted || _menuOverlay.launchCoverShown) {
@@ -104,10 +109,61 @@
 // Controllers drive UIKit (B = Back) while connecting, under the launch cover
 // and while the menu is open; otherwise they only go to the host.
 - (void)updateControllerUserInteraction {
-    self.controllerUserInteractionEnabled = _menuOverlay.isOpen || !_streamStarted || _menuOverlay.launchCoverShown;
+    self.controllerUserInteractionEnabled = _menuOverlay.isOpen || !_streamStarted || _menuOverlay.launchCoverShown ||
+                                            _keyboardOverlay.isShown;
+}
+
+#pragma mark Keyboard overlay (GameLink tvOS)
+
+// The stream menu's Keyboard row: a compact keyboard over the stream, driven by
+// the focus engine like the menu, so controllers and the remote stop going to
+// the host meanwhile.
+- (void)showKeyboardOverlay {
+    if (_keyboardOverlay == nil) {
+        _keyboardOverlay = [[GLKeyboardOverlay alloc] initWithHostView:self.view];
+        __weak StreamFrameViewController* weakSelf = self;
+        _keyboardOverlay.onHide = ^{
+            [weakSelf keyboardOverlayDidHide];
+        };
+        _keyboardOverlay.onSystemKeyboard = ^{
+            StreamFrameViewController* strongSelf = weakSelf;
+            [strongSelf keyboardOverlayDidHide];
+            // tvOS's own keyboard: full screen, but an iPhone nearby can type into it
+            [strongSelf->_streamView toggleKeyboard];
+        };
+    }
+    if (_keyboardOverlay.isShown) {
+        return;
+    }
+    _remoteNav.enabled = NO;
+    _controllerSupport.inputCaptured = YES;
+    [_keyboardOverlay show];
+    [self updateMouseMode];
+    [self updateControllerUserInteraction];
+    [self setNeedsFocusUpdate];
+    [self updateFocusIfNeeded];
+}
+
+- (void)hideKeyboardOverlay {
+    if (_keyboardOverlay.isShown) {
+        [_keyboardOverlay hide];
+        [self keyboardOverlayDidHide];
+    }
+}
+
+- (void)keyboardOverlayDidHide {
+    _controllerSupport.inputCaptured = NO;
+    [self updateControllerUserInteraction];
+    _remoteNav.enabled = YES;
+    [self updateMouseMode];
+    [_streamView becomeFirstResponder];
 }
 
 - (void)controllerPauseButtonDoublePressed:(id)sender {
+    if (_keyboardOverlay.isShown) {
+        [self hideKeyboardOverlay];
+        return;
+    }
     if (_menuOverlay.isOpen) {
         [_menuOverlay cancel];
         return;
@@ -116,6 +172,10 @@
     [self returnToMainFrame];
 }
 - (void)controllerPlayPauseButtonPressed:(id)sender {
+    if (_keyboardOverlay.isShown) {
+        [self hideKeyboardOverlay];
+        return;
+    }
     if (_menuOverlay != nil) {
         // GameLink: Play/Pause opens the menu (which has Disconnect) and closes it.
         if (_menuOverlay.isOpen) {
@@ -137,6 +197,11 @@
     switch (recognizer.state) {
         case UIGestureRecognizerStateBegan: {
             NSUInteger press = ++_playPausePress;
+            if (_keyboardOverlay.isShown) {
+                _playPauseConsumed = YES;
+                [self hideKeyboardOverlay];
+                break;
+            }
             if (_menuOverlay.isOpen) {
                 _playPauseConsumed = YES;
                 [_menuOverlay close];
@@ -175,6 +240,10 @@
 }
 
 - (NSArray<id<UIFocusEnvironment>> *)preferredFocusEnvironments {
+    UIView* keyFocus = [_keyboardOverlay preferredFocusView];
+    if (keyFocus != nil) {
+        return @[keyFocus];
+    }
     UIView* menuFocus = [_menuOverlay preferredFocusView];
     if (menuFocus != nil) {
         return @[menuFocus];
@@ -949,6 +1018,9 @@ static const int kGLErrorTakenOver = (int)0x80474C01;
     _mouseMode.hostSupported = _menuOverlay.hostSupportsMouseMode;
     _mouseMode.gamepadCount = [_controllerSupport padCountForMouseMode];
     _mouseMode.menuOpen = _menuOverlay.isOpen;
+#if TARGET_OS_TV
+    _mouseMode.menuOpen = _mouseMode.menuOpen || _keyboardOverlay.isShown;
+#endif
 
     BOOL active = _streamStarted && _mouseMode.active;
     BOOL forwarding = _streamStarted && _mouseMode.forwarding;
@@ -958,6 +1030,10 @@ static const int kGLErrorTakenOver = (int)0x80474C01;
     }
     GLSetMouseForwardingEnabled(forwarding);
     _controllerSupport.controllerDrivesCursor = _streamStarted && _mouseMode.controllerDrivesCursor;
+#if TARGET_OS_TV
+    // The Siri Remote's touch surface moves the cursor like a trackpad
+    _remoteNav.trackpadMode = forwarding;
+#endif
 
     if (active != _hostMouseModeOn) {
         _hostMouseModeOn = active;
@@ -1006,6 +1082,12 @@ static const int kGLErrorTakenOver = (int)0x80474C01;
 
 - (void) showMouseModeHint {
     NSString* hint;
+#if TARGET_OS_TV
+    if (_remoteNav != nil && [_controllerSupport getConnectedGamepadCount] == 0) {
+        hint = @"Mouse mode: swipe on the remote to move the cursor, click to click, Back to right-click. Turn it off in the stream menu.";
+    }
+    else
+#endif
     if (_mouseMode.controllerDrivesCursor) {
         hint = @"Mouse mode: the left stick moves the cursor, A clicks, B right-clicks. Turn it off in the stream menu.";
     }
@@ -1018,7 +1100,7 @@ static const int kGLErrorTakenOver = (int)0x80474C01;
     }
 #else
     else {
-        hint = @"Mouse mode: swipe on the remote to move the cursor. Turn it off in the stream menu.";
+        hint = @"Mouse mode: swipe on the remote to move the cursor, click to click. Turn it off in the stream menu.";
     }
 #endif
     [_menuOverlay showHint:hint];
@@ -1045,7 +1127,11 @@ static const int kGLErrorTakenOver = (int)0x80474C01;
 }
 
 - (void) streamMenuShowKeyboard {
+#if TARGET_OS_TV
+    [self showKeyboardOverlay];
+#else
     [_streamView toggleKeyboard];
+#endif
 }
 
 - (void) streamExitRequested {
@@ -1087,6 +1173,12 @@ static const int kGLErrorTakenOver = (int)0x80474C01;
 }
 
 - (void) capturedButtonsPressed:(int)buttons {
+#if TARGET_OS_TV
+    if (_keyboardOverlay.isShown) {
+        [_keyboardOverlay controllerButtonsPressed:buttons];
+        return;
+    }
+#endif
     [_menuOverlay controllerButtonsPressed:buttons];
 }
 

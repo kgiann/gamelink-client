@@ -22,6 +22,11 @@ NS_ASSUME_NONNULL_BEGIN
 // NO while the stream menu is open: everything is let go and nothing is sent.
 @property (nonatomic) BOOL enabled;
 
+// GameLink mouse mode: the touch surface moves the host's cursor like a
+// trackpad (GLTrackpadStep) instead of acting as a d-pad, and a click anywhere
+// on the pad is A (ControllerSupport turns it into a left click).
+@property (nonatomic) BOOL trackpadMode;
+
 // A remote press (no keyboard key) StreamView received. Returns NO for presses
 // it doesn't use (keyboard keys, Play/Pause).
 - (BOOL)handlePress:(UIPress*)press down:(BOOL)down;

@@ -58,6 +58,21 @@ void GLStickScrollStep(int16_t y, double dt, double* scroll) {
     *scroll += (ny < 0 ? -speed : speed) * dt;
 }
 
+static const double kTrackpadGain = 500;         // host pixels per pad unit at moderate speed
+static const double kTrackpadMinAccel = 0.5;
+static const double kTrackpadMaxAccel = 2.5;
+
+void GLTrackpadStep(double dx, double dy, double dt, double* outX, double* outY) {
+    double distance = sqrt(dx * dx + dy * dy);
+    if (distance == 0) {
+        return;
+    }
+    double speed = distance / MAX(dt, 0.004);  // pad units per second
+    double accel = MIN(kTrackpadMaxAccel, MAX(kTrackpadMinAccel, 0.35 + speed * 0.4));
+    *outX += dx * kTrackpadGain * accel;
+    *outY += -dy * kTrackpadGain * accel;
+}
+
 @implementation GLMouseMode
 
 - (BOOL)active {

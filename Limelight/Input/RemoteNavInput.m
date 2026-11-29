@@ -6,6 +6,9 @@
 #import "RemoteNavInput.h"
 #import "RemoteNavTracker.h"
 #import "ControllerSupport.h"
+#import "GLMouseMode.h"
+
+#include <Limelight.h>
 
 @import GameController;
 @import QuartzCore;
@@ -19,6 +22,14 @@
     id _connectObserver;
     id _disconnectObserver;
     BOOL _touchScheduled;
+
+    // Trackpad mode: the last touch sample, and motion below a whole pixel.
+    BOOL _padTouching;
+    float _lastPadX;
+    float _lastPadY;
+    CFTimeInterval _lastPadTime;
+    double _cursorRemainderX;
+    double _cursorRemainderY;
 }
 
 - (instancetype)initWithControllerSupport:(ControllerSupport*)controllerSupport {
@@ -112,8 +123,48 @@
     if (!_enabled) {
         return;
     }
+    if (_trackpadMode) {
+        [self trackpadX:x y:y];
+        return;
+    }
     [_tracker touchX:x y:y at:CACurrentMediaTime()];
     [self sync];
+}
+
+// The pad reports where the finger is; (0, 0) once it lifts. Motion between
+// two samples of one touch moves the cursor, so landing anywhere doesn't jump.
+- (void)trackpadX:(float)x y:(float)y {
+    CFTimeInterval now = CACurrentMediaTime();
+    BOOL touching = x != 0 || y != 0;
+    if (touching && _padTouching) {
+        GLTrackpadStep(x - _lastPadX, y - _lastPadY, now - _lastPadTime, &_cursorRemainderX, &_cursorRemainderY);
+        short moveX = (short)_cursorRemainderX;
+        short moveY = (short)_cursorRemainderY;
+        if ((moveX != 0 || moveY != 0) && GLMouseForwardingEnabled()) {
+            LiSendMouseMoveEvent(moveX, moveY);
+        }
+        _cursorRemainderX -= moveX;
+        _cursorRemainderY -= moveY;
+    }
+    else {
+        _cursorRemainderX = _cursorRemainderY = 0;
+    }
+    _padTouching = touching;
+    _lastPadX = x;
+    _lastPadY = y;
+    _lastPadTime = now;
+}
+
+- (void)setTrackpadMode:(BOOL)trackpadMode {
+    if (_trackpadMode == trackpadMode) {
+        return;
+    }
+    // Let go of what the other mode held (a swipe's d-pad press, a click).
+    [_tracker reset];
+    [self sync];
+    _padTouching = NO;
+    _trackpadMode = trackpadMode;
+    Log(LOG_I, @"Siri Remote: touch surface is a %@", trackpadMode ? @"trackpad" : @"d-pad");
 }
 
 #pragma mark - Buttons
@@ -134,6 +185,10 @@
         case UIPressTypeSelect:     input = RemoteNavControlSelect; break;
         case UIPressTypeMenu:       return YES; // StreamFrameViewController's recognizer (menuTapped)
         default:                    return NO;
+    }
+    if (_trackpadMode && input != RemoteNavControlSelect) {
+        // A click on the ring is still a click: the finger is wherever it is.
+        input = RemoteNavControlSelect;
     }
 
     // Used even while disabled, so the press doesn't fall through to the

@@ -14,6 +14,7 @@
 		F7BF8EB2A6FA9F52838260E6 /* GLStyle.m in Sources */ = {isa = PBXBuildFile; fileRef = F4CE4A7AD321E98D33239038 /* GLStyle.m */; };
 		26D0A4575E91BB355F55AF53 /* GLStyle.m in Sources */ = {isa = PBXBuildFile; fileRef = F4CE4A7AD321E98D33239038 /* GLStyle.m */; };
 		02A25BC48A015C24ED26CFF1 /* GLStreamMenuOverlay.m in Sources */ = {isa = PBXBuildFile; fileRef = 652280A7C10287DEFD5B7320 /* GLStreamMenuOverlay.m */; };
+		A1C0FFEE00000000000000B1 /* GLKeyboardOverlay.m in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000000B3 /* GLKeyboardOverlay.m */; };
 		044CAAD0612DBBBF46CE12F6 /* GLTopShelfModel.m in Sources */ = {isa = PBXBuildFile; fileRef = 648852A6FB255089401B9FC6 /* GLTopShelfModel.m */; };
 		0457B8F9E919C07472474B52 /* PairManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89461419F646E200339C8A /* PairManager.m */; };
 		07D719A9040609F4CB0AB1AD /* TemporarySettings.m in Sources */ = {isa = PBXBuildFile; fileRef = 98D5856F1C0ED0E800F6CC00 /* TemporarySettings.m */; };
@@ -112,6 +113,7 @@
 		9115F64997929549FBB14864 /* GLTopShelfProvider.m in Sources */ = {isa = PBXBuildFile; fileRef = 78D2CCCE75CAA20AD3FBF70B /* GLTopShelfProvider.m */; };
 		93090CC577D0E65919272D72 /* ControllerSupport.m in Sources */ = {isa = PBXBuildFile; fileRef = FB89460B19F646E200339C8A /* ControllerSupport.m */; };
 		97C149D01DA51CF4ABB5C0F8 /* GLStreamMenuOverlay.m in Sources */ = {isa = PBXBuildFile; fileRef = 652280A7C10287DEFD5B7320 /* GLStreamMenuOverlay.m */; };
+		A1C0FFEE00000000000000B2 /* GLKeyboardOverlay.m in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000000B3 /* GLKeyboardOverlay.m */; };
 		9BE63FEB8B6C6BCA711CCB54 /* AppAssetManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FBD3494219FC9C04002D2A60 /* AppAssetManager.m */; };
 		9C1E7C2FDF203AF93477B750 /* KeyboardSupport.m in Sources */ = {isa = PBXBuildFile; fileRef = FB1A674C2131E65900507771 /* KeyboardSupport.m */; };
 		9E87677FA2EFECF171697547 /* HapticContext.m in Sources */ = {isa = PBXBuildFile; fileRef = 9827E7A22514366900F25707 /* HapticContext.m */; };
@@ -256,6 +258,8 @@
 		F4CE4A7AD321E98D33239038 /* GLStyle.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLStyle.m; sourceTree = "<group>"; };
 		18848A1677C6496D7AC93705 /* GLStyle.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLStyle.h; sourceTree = "<group>"; };
 		652280A7C10287DEFD5B7320 /* GLStreamMenuOverlay.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLStreamMenuOverlay.m; sourceTree = "<group>"; };
+		A1C0FFEE00000000000000B3 /* GLKeyboardOverlay.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLKeyboardOverlay.m; sourceTree = "<group>"; };
+		A1C0FFEE00000000000000B4 /* GLKeyboardOverlay.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLKeyboardOverlay.h; sourceTree = "<group>"; };
 		662DEE04CE2CB501798E6EF3 /* GLControllerRemapViewController.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLControllerRemapViewController.m; sourceTree = "<group>"; };
 		693B3A9A218638CD00982F7B /* Settings.bundle */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.plug-in"; path = Settings.bundle; sourceTree = "<group>"; };
 		6BC7339C68EF5E4FE88CF9E4 /* SelectHoldTracker.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = SelectHoldTracker.m; sourceTree = "<group>"; };
@@ -518,6 +522,8 @@
 				F4CE4A7AD321E98D33239038 /* GLStyle.m */,
 				18848A1677C6496D7AC93705 /* GLStyle.h */,
 				652280A7C10287DEFD5B7320 /* GLStreamMenuOverlay.m */,
+				A1C0FFEE00000000000000B3 /* GLKeyboardOverlay.m */,
+				A1C0FFEE00000000000000B4 /* GLKeyboardOverlay.h */,
 				B22A8C51267939F42B6878B2 /* GLStreamMenuOverlay.h */,
 				5C4940F370E06CCFD1EA6518 /* GLHostActionsClient.m */,
 				465C9CAD54D97BDDE4538791 /* GLHostActionsClient.h */,
@@ -1052,6 +1058,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				97C149D01DA51CF4ABB5C0F8 /* GLStreamMenuOverlay.m in Sources */,
+				A1C0FFEE00000000000000B2 /* GLKeyboardOverlay.m in Sources */,
 				26D0A4575E91BB355F55AF53 /* GLStyle.m in Sources */,
 				BA51A77E71324B3787565288 /* GLHostActionsClient.m in Sources */,
 				A07AB9BF13A3CF179F4FAFB5 /* GLHostActions.m in Sources */,
@@ -1119,6 +1126,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				02A25BC48A015C24ED26CFF1 /* GLStreamMenuOverlay.m in Sources */,
+				A1C0FFEE00000000000000B1 /* GLKeyboardOverlay.m in Sources */,
 				F7BF8EB2A6FA9F52838260E6 /* GLStyle.m in Sources */,
 				BCE88D1F20A9BC53D8B9ED47 /* GLHostActionsClient.m in Sources */,
 				1004F9EB503FABE768529056 /* GLHostActions.m in Sources */,

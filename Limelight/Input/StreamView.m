@@ -19,6 +19,12 @@
 
 static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
 
+// The text field behind the system keyboard always holds one character, so
+// Backspace on an "empty" field still shows up as a change (the text becomes
+// empty). GameLink: a zero-width space instead of Moonlight's "0", which tvOS's
+// full-screen keyboard shows and cannot delete.
+static NSString* const kKeyboardSentinel = @"\u200B";
+
 @implementation StreamView {
     OnScreenControls* onScreenControls;
     
@@ -383,7 +389,7 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
         Log(LOG_D, @"Opening the keyboard");
         // Prepare the textbox used to capture keyboard events.
         keyInputField.delegate = self;
-        keyInputField.text = @"0";
+        keyInputField.text = kKeyboardSentinel;
 #if !TARGET_OS_TV
         // Prepare the toolbar above the keyboard for more options
         UIToolbar *customToolbarView = [[UIToolbar alloc] initWithFrame:CGRectMake(0, 0, self.bounds.size.width, 44)];
@@ -961,6 +967,8 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
 }
 
 - (void)textFieldDidEndEditing:(UITextField *)textField {
+    // Closed by the system (tvOS's keyboard, Done): the next toggle opens it again.
+    isInputingText = false;
     for (NSNumber* keyCode in keysDown) {
         LiSendKeyboardEvent([keyCode shortValue], KEY_ACTION_UP, 0);
     }
@@ -1001,7 +1009,7 @@ static const double X1_MOUSE_SPEED_DIVISOR = 2.5;
     });
     
     // Reset text field back to known state
-    textField.text = @"0";
+    textField.text = kKeyboardSentinel;
     
     // Move the insertion point back to the end of the text box
     UITextRange *textRange = [textField textRangeFromPosition:textField.endOfDocument toPosition:textField.endOfDocument];

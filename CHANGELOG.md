@@ -5,6 +5,18 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
 
 ## [main]
 
+### Siri Remote trackpad and a compact keyboard on Apple TV
+- Was: in mouse mode the Siri Remote moved the cursor in slow d-pad steps, and the Keyboard row opened tvOS's
+  full-screen keyboard, hiding the stream.
+- Now: in mouse mode the remote's touch surface is a trackpad (`RemoteNavInput trackpadMode`, `GLTrackpadStep`:
+  slow strokes aim, fast ones cross the screen), a click anywhere is a left click and Back a right click. The Keyboard
+  row shows a compact keyboard over the bottom of the stream (`GLKeyboardOverlay`), worked with the remote or a
+  controller (X Backspace, Y Space, Start Return, Back closes); its keyboard-symbol key switches to tvOS's own keyboard
+  (dictation, typing from an iPhone), which no longer shows a "0" that could not be deleted (the Backspace sentinel
+  is now a zero-width space).
+- Checked: unit tests for the trackpad speeds; tvOS, iOS and Mac builds; keyboard layout in the Apple TV simulator.
+  Not yet tried on the Apple TV.
+
 ### No Windows key
 - Was: Command on a Mac or iPad keyboard went to the host as the Windows key and opened the Start menu.
 - Now: the Command keys and the Command modifier are never sent (`KeyboardSupport`), and the on-screen keyboard's

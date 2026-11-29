@@ -70,6 +70,13 @@ extern void GLStickCursorStep(int16_t x, int16_t y, double dt, double* dx, doubl
 // notch, positive = up) for a stick's vertical deflection.
 extern void GLStickScrollStep(int16_t y, double dt, double* scroll);
 
+// One sample of a finger moving on the Siri Remote's touch surface in mouse
+// mode: dx/dy in pad units (the pad is -1..1 on each axis, y up), dt seconds
+// since the last sample. Adds host pixels (down is positive) to *outX/*outY.
+// Slow strokes move the cursor finely; fast ones are accelerated so a quick
+// swipe covers most of a 4K screen.
+extern void GLTrackpadStep(double dx, double dy, double dt, double* outX, double* outY);
+
 // Whether any mouse input may go to the host right now. StreamView, the touch
 // handlers and ControllerSupport check it before sending mouse events. YES by
 // default (the Moonlight targets, which have no mouse mode); GameLink's stream

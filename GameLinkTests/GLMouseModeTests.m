@@ -138,6 +138,27 @@
     XCTAssertLessThan(scroll, -100);
 }
 
+- (void)testTrackpadDirectionAndAcceleration {
+    double x = 0, y = 0;
+    GLTrackpadStep(0.1, 0.1, 0.1, &x, &y);   // slow stroke up-right
+    XCTAssertGreaterThan(x, 0);
+    XCTAssertLessThan(y, 0, @"finger up moves the cursor up");
+    double slow = x;
+
+    x = y = 0;
+    GLTrackpadStep(0.1, 0, 0.01, &x, &y);    // same distance, ten times faster
+    XCTAssertGreaterThan(x, slow * 2, @"fast strokes go further");
+
+    x = y = 0;
+    GLTrackpadStep(2.0, 0, 0.25, &x, &y);    // one quick swipe across the pad
+    XCTAssertGreaterThan(x, 1920, @"covers at least half a 4K screen");
+    XCTAssertLessThan(x, 3840, @"but not more than all of it");
+
+    x = y = 0;
+    GLTrackpadStep(0, 0, 0.01, &x, &y);
+    XCTAssertEqual(x, 0);
+}
+
 - (void)testForwardingFlag {
     XCTAssertTrue(GLMouseForwardingEnabled(), @"on by default for the Moonlight targets");
     GLSetMouseForwardingEnabled(NO);
