@@ -16,8 +16,8 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
   inset list over the blurred art with switches, pop-up menus and the bitrate slider, kept to a readable width
   (`GLConnectionSettingsViewController`); controller screens share the look. Hover on buttons and rows; Return
   connects, Escape cancels or closes Settings, ⌘, opens Settings; the stream's connecting screen has Cancel; Stream >
-  Show Stream Menu (⌃⌥⇧M) and Disconnect (⌃⌥⇧Q) in the Mac menu bar and as iPad shortcuts. iPhone menus turn to
-  portrait (the stream stays landscape); iPad allows split view and Stage Manager. Mac: sandboxed
+  Show Stream Menu (⌃⌥⇧M) and Disconnect (⌃⌥⇧Q) in the Mac menu bar and as iPad shortcuts. iPad allows split view
+  and Stage Manager (iPhone stays landscape). Mac: sandboxed
   (`GameLink-Mac.entitlements`), no title bar over the art, minimum window size, no document menus. Messages say
   "host"; the Help button to Moonlight's wiki is gone. tvOS looks the same.
 - Checked: 84 tests; iOS, Mac Catalyst and tvOS builds; iPhone 17 and iPad Pro 11" simulators (both orientations,

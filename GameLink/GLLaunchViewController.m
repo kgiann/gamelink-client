@@ -269,9 +269,6 @@ static void GLResetDisplayMode(void) {
 
 @end
 
-@interface GLLaunchViewController () <UINavigationControllerDelegate>
-@end
-
 @implementation GLLaunchViewController {
     // UI elements (built in code)
     UIView*                   _overlayView;
@@ -329,10 +326,6 @@ static void GLResetDisplayMode(void) {
 
     [self buildOverlayUI];
     [self.navigationController setNavigationBarHidden:YES animated:NO];
-#if !TARGET_OS_TV
-    // iPhone: menus turn to portrait, the stream stays in landscape.
-    self.navigationController.delegate = self;
-#endif
 
     // Back on the stream's connecting screen (StreamFrameViewController).
     [[NSNotificationCenter defaultCenter] addObserver:self
@@ -409,11 +402,6 @@ static void GLResetDisplayMode(void) {
     Log(LOG_I, @"viewWillAppear");
     [super viewWillAppear:animated];
     [self.navigationController setNavigationBarHidden:YES animated:animated];
-#if !TARGET_OS_TV
-    if (@available(iOS 16.0, *)) {
-        [self.navigationController setNeedsUpdateOfSupportedInterfaceOrientations]; // back from the stream
-    }
-#endif
 
     // Returning from stream or settings is handled by viewWillAppear/settingsDidSave.
     // The host app keeps running; Connect resumes it.
@@ -592,7 +580,7 @@ static void GLResetDisplayMode(void) {
 }
 
 #if !TARGET_OS_TV
-#pragma mark - Keyboard, menu bar and orientation (iPhone, iPad, Mac)
+#pragma mark - Keyboard and menu bar (iPhone, iPad, Mac)
 
 - (BOOL)canBecomeFirstResponder {
     return YES;
@@ -624,14 +612,6 @@ static void GLResetDisplayMode(void) {
         return self.presentedViewController == nil && self.navigationController.topViewController == self;
     }
     return [super canPerformAction:action withSender:sender];
-}
-
-- (UIInterfaceOrientationMask)navigationControllerSupportedInterfaceOrientations:(UINavigationController*)navigationController {
-    if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone &&
-        [navigationController.topViewController isKindOfClass:StreamFrameViewController.class]) {
-        return UIInterfaceOrientationMaskLandscape;
-    }
-    return UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone ? UIInterfaceOrientationMaskAllButUpsideDown : UIInterfaceOrientationMaskAll;
 }
 #endif
 

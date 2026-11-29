@@ -963,14 +963,6 @@
     return @[ [UIKeyCommand keyCommandWithInput:UIKeyInputEscape modifierFlags:0 action:@selector(cancelConnecting)],
               [UIKeyCommand keyCommandWithInput:@"." modifierFlags:UIKeyModifierCommand action:@selector(cancelConnecting)] ];
 }
-
-- (void)viewWillAppear:(BOOL)animated {
-    [super viewWillAppear:animated];
-    // iPhone: turn to landscape if the menus were in portrait.
-    if (@available(iOS 16.0, *)) {
-        [self.navigationController setNeedsUpdateOfSupportedInterfaceOrientations];
-    }
-}
 #endif
 
 - (void)userInteractionBegan {
