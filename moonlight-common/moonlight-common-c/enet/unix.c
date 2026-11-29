@@ -360,6 +360,8 @@ enet_socket_listen (ENetSocket socket, int backlog)
     return listen (socket, backlog < 0 ? SOMAXCONN : backlog);
 }
 
+extern void bindSocketToInterface (int s, int addressFamily);
+
 ENetSocket
 enet_socket_create (int af, ENetSocketType type)
 {
@@ -367,6 +369,10 @@ enet_socket_create (int af, ENetSocketType type)
     if (sock < 0) {
         return sock;
     }
+
+    // GameLink: same interface pinning as moonlight-common-c's own sockets
+    // (PlatformSockets.c).
+    bindSocketToInterface (sock, af);
 
 #ifdef IPV6_V6ONLY
     if (af == AF_INET6) {

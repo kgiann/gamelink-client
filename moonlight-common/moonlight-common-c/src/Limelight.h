@@ -524,6 +524,12 @@ void LiInitializeServerInformation(PSERVER_INFORMATION serverInfo);
 //
 // This function is not thread-safe.
 //
+// GameLink: pin every socket the connection opens (TCP, UDP, ENet) to one
+// network interface, by index (if_nametoindex). 0 leaves them unbound. Takes
+// effect for sockets created after the call; set it before LiStartConnection.
+// Apple platforms only (IP_BOUND_IF); a no-op elsewhere.
+void LiSetBoundInterface(unsigned int interfaceIndex);
+
 int LiStartConnection(PSERVER_INFORMATION serverInfo, PSTREAM_CONFIGURATION streamConfig, PCONNECTION_LISTENER_CALLBACKS clCallbacks,
     PDECODER_RENDERER_CALLBACKS drCallbacks, PAUDIO_RENDERER_CALLBACKS arCallbacks, void* renderContext, int drFlags,
     void* audioContext, int arFlags);

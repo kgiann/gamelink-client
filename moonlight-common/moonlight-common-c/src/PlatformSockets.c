@@ -423,6 +423,33 @@ int setSocketNonBlocking(SOCKET s, bool enabled) {
 #endif
 }
 
+// GameLink: interface every socket is bound to (0 = unbound). See LiSetBoundInterface().
+static unsigned int BoundInterfaceIndex;
+
+void LiSetBoundInterface(unsigned int interfaceIndex) {
+    BoundInterfaceIndex = interfaceIndex;
+}
+
+void bindSocketToInterface(SOCKET s, int addressFamily) {
+#if defined(LC_DARWIN) && defined(IP_BOUND_IF)
+    unsigned int index = BoundInterfaceIndex;
+    if (index == 0) {
+        return;
+    }
+    if (addressFamily == AF_INET6) {
+        if (setsockopt(s, IPPROTO_IPV6, IPV6_BOUND_IF, (char*)&index, sizeof(index)) < 0) {
+            Limelog("setsockopt(IPV6_BOUND_IF, %u) failed: %d\n", index, (int)LastSocketError());
+        }
+    }
+    else if (setsockopt(s, IPPROTO_IP, IP_BOUND_IF, (char*)&index, sizeof(index)) < 0) {
+        Limelog("setsockopt(IP_BOUND_IF, %u) failed: %d\n", index, (int)LastSocketError());
+    }
+#else
+    (void)s;
+    (void)addressFamily;
+#endif
+}
+
 SOCKET createSocket(int addressFamily, int socketType, int protocol, bool nonBlocking) {
     SOCKET s;
 
@@ -439,6 +466,8 @@ SOCKET createSocket(int addressFamily, int socketType, int protocol, bool nonBlo
         setsockopt(s, SOL_SOCKET, SO_NOSIGPIPE, (char*)&val, sizeof(val));
     }
 #endif
+
+    bindSocketToInterface(s, addressFamily);
 
     if (nonBlocking) {
         setSocketNonBlocking(s, true);
