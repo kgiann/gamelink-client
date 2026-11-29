@@ -1182,8 +1182,9 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
         default:
             break;
     }
-    if (_status != nil) {
-        return _status.gameRunning && _status.gameName.length > 0 ? _status.gameName : @"Steam Big Picture";
+    // The game that runs; otherwise the app streamed, as it is named on the host.
+    if (_status.gameRunning && _status.gameName.length > 0) {
+        return _status.gameName;
     }
     return _config.appName.length > 0 ? _config.appName : @"GameLink";
 }
