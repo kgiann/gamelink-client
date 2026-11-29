@@ -11,6 +11,7 @@
 #endif
 #import "GLControllerTracker.h"
 #import "GLAwayVPN.h"
+#import "GLAwayVPNViewController.h"
 
 // Scene delegate for the single window scene. UIKit creates the window from
 // UISceneStoryboardFile (Info.plist UIApplicationSceneManifest) and assigns it
@@ -59,6 +60,17 @@
         Log(LOG_I, @"Opened from Top Shelf: %@", context.URL);
         [GLTopShelfBridge setPendingLink:link];
         break;
+    }
+#else
+    // An away VPN sent from GameLink on another device (AirDrop, Files).
+    for (UIOpenURLContext* context in URLContexts) {
+        if (context.URL.isFileURL && [context.URL.pathExtension.lowercaseString isEqualToString:@"gamelinkvpn"]) {
+            NSURL* url = context.URL;
+            dispatch_async(dispatch_get_main_queue(), ^{ // once the window is up
+                [GLAwayVPNViewController offerImportOfFileAtURL:url over:self.window.rootViewController];
+            });
+            break;
+        }
     }
 #endif
 }

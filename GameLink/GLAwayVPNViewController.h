@@ -10,4 +10,9 @@
 #import <UIKit/UIKit.h>
 
 @interface GLAwayVPNViewController : UIViewController
+
+// A .gamelinkvpn file sent from GameLink on another device (Send to Another
+// Device) was opened: offer to add it as this device's away VPN.
++ (void)offerImportOfFileAtURL:(NSURL*)url over:(UIViewController*)root;
+
 @end

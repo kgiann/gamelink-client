@@ -40,6 +40,12 @@ typedef NS_ENUM(NSInteger, GLVPNAuth) {
 // a configuration profile. Nil with an error message if there is none.
 + (nullable instancetype)profileFromMobileConfig:(NSData*)data error:(NSString* _Nullable * _Nullable)error;
 
+// This profile as an unsigned configuration profile, secrets and certificate
+// included: GameLink on another device imports it (iOS Settings can install
+// it too). The file then holds the password, so it is for the user's own
+// devices only.
+- (NSData*)mobileConfigData;
+
 + (NSArray<NSString*>*)encryptionChoices;
 + (NSArray<NSString*>*)integrityChoices;
 + (NSArray<NSNumber*>*)dhGroupChoices;

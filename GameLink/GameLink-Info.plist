@@ -10,6 +10,19 @@
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
 	<string>${INFOPLIST_KEY_CFBundleDisplayName}</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>GameLink Away VPN</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.kgiann.gamelink.awayvpn</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleExecutable</key>
 	<string>${EXECUTABLE_NAME}</string>
 	<key>CFBundleIdentifier</key>
@@ -99,5 +112,25 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<false/>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>GameLink Away VPN</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.kgiann.gamelink.awayvpn</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>gamelinkvpn</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
 </dict>
 </plist>

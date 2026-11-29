@@ -44,6 +44,10 @@ typedef NS_ENUM(NSInteger, GLAwayVPNState) {
 @property (nonatomic, readonly, nullable) GLVPNProfile* profile;
 @property (nonatomic, readonly) BOOL hasCertificate;
 
+// The saved settings with their secrets (password or shared secret from the
+// keychain, the certificate and its password), to export. Nil if not set up.
+- (nullable GLVPNProfile*)profileWithSecrets;
+
 // Loads the saved configuration. Call once at launch; also stops a VPN left up
 // by an earlier run (the app was closed mid-stream).
 - (void)loadAndStopLeftover;

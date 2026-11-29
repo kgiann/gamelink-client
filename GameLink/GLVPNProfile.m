@@ -74,6 +74,65 @@
     return [plist isKindOfClass:NSDictionary.class] ? plist : nil;
 }
 
+- (NSData*)mobileConfigData {
+    NSString* certUUID = NSUUID.UUID.UUIDString;
+    NSDictionary* proposal = @{ @"EncryptionAlgorithm": self.encryption ?: @"AES-256",
+                                @"IntegrityAlgorithm": self.integrity ?: @"SHA2-256",
+                                @"DiffieHellmanGroup": @(self.dhGroup) };
+    NSMutableDictionary* ike = [@{ @"RemoteAddress": self.server ?: @"",
+                                   @"RemoteIdentifier": self.remoteID.length ? self.remoteID : (self.server ?: @""),
+                                   @"DisconnectOnSleep": @1,
+                                   @"IKESecurityAssociationParameters": proposal,
+                                   @"ChildSecurityAssociationParameters": proposal } mutableCopy];
+    if (self.localID.length) ike[@"LocalIdentifier"] = self.localID;
+
+    NSMutableArray* payloads = [NSMutableArray array];
+    switch (self.auth) {
+        case GLVPNAuthUsername:
+            ike[@"AuthenticationMethod"] = @"None";
+            ike[@"ExtendedAuthEnabled"] = @1;
+            if (self.username.length) ike[@"AuthName"] = self.username;
+            if (self.password.length) ike[@"AuthPassword"] = self.password;
+            break;
+        case GLVPNAuthSharedSecret:
+            ike[@"AuthenticationMethod"] = @"SharedSecret";
+            ike[@"ExtendedAuthEnabled"] = @0;
+            if (self.sharedSecret.length) ike[@"SharedSecret"] = self.sharedSecret;
+            break;
+        case GLVPNAuthCertificate:
+            ike[@"AuthenticationMethod"] = @"Certificate";
+            ike[@"ExtendedAuthEnabled"] = @0;
+            if (self.certificate.length) {
+                ike[@"PayloadCertificateUUID"] = certUUID;
+                NSMutableDictionary* cert = [@{ @"PayloadType": @"com.apple.security.pkcs12",
+                                                @"PayloadVersion": @1,
+                                                @"PayloadIdentifier": @"app.gamelink.awayvpn.certificate",
+                                                @"PayloadUUID": certUUID,
+                                                @"PayloadDisplayName": @"VPN Certificate",
+                                                @"PayloadContent": self.certificate } mutableCopy];
+                if (self.certificatePassword.length) cert[@"Password"] = self.certificatePassword;
+                [payloads addObject:cert];
+            }
+            break;
+    }
+    NSString* name = self.name.length ? self.name : @"GameLink";
+    [payloads insertObject:@{ @"PayloadType": @"com.apple.vpn.managed",
+                              @"PayloadVersion": @1,
+                              @"PayloadIdentifier": @"app.gamelink.awayvpn.vpn",
+                              @"PayloadUUID": NSUUID.UUID.UUIDString,
+                              @"PayloadDisplayName": name,
+                              @"UserDefinedName": name,
+                              @"VPNType": @"IKEv2",
+                              @"IKEv2": ike } atIndex:0];
+    NSDictionary* profile = @{ @"PayloadType": @"Configuration",
+                               @"PayloadVersion": @1,
+                               @"PayloadIdentifier": @"app.gamelink.awayvpn",
+                               @"PayloadUUID": NSUUID.UUID.UUIDString,
+                               @"PayloadDisplayName": [name stringByAppendingString:@" VPN"],
+                               @"PayloadContent": payloads };
+    return [NSPropertyListSerialization dataWithPropertyList:profile format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
+}
+
 static NSString* stringValue(id value) {
     return [value isKindOfClass:NSString.class] ? value : nil;
 }

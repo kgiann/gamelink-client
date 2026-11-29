@@ -72,6 +72,7 @@ NSString* const GLAwayVPNDidChangeNotification = @"GLAwayVPNDidChange";
 - (GLAwayVPNState)state { return GLAwayVPNStateNotSetUp; }
 - (GLVPNProfile*)profile { return nil; }
 - (BOOL)hasCertificate { return NO; }
+- (GLVPNProfile*)profileWithSecrets { return nil; }
 - (void)loadAndStopLeftover {}
 - (void)save:(GLVPNProfile*)profile completion:(void (^)(NSString*))completion { completion(@"Not available on Apple TV."); }
 - (void)removeWithCompletion:(void (^)(void))completion { completion(); }
@@ -278,6 +279,35 @@ static NSData* secretReference(NSString* account) {
         return nil;
     }
     return CFBridgingRelease(ref);
+}
+
+static NSString* secretValue(NSString* account) {
+    NSDictionary* query = @{ (__bridge id)kSecClass: (__bridge id)kSecClassGenericPassword,
+                             (__bridge id)kSecAttrService: kKeychainService,
+                             (__bridge id)kSecAttrAccount: account,
+                             (__bridge id)kSecReturnData: @YES };
+    CFTypeRef data = NULL;
+    if (SecItemCopyMatching((__bridge CFDictionaryRef)query, &data) != errSecSuccess) {
+        return nil;
+    }
+    return [[NSString alloc] initWithData:CFBridgingRelease(data) encoding:NSUTF8StringEncoding];
+}
+
+- (GLVPNProfile*)profileWithSecrets {
+    GLVPNProfile* p = self.profile;
+    if (p == nil) {
+        return nil;
+    }
+    NEVPNProtocolIKEv2* ike = (NEVPNProtocolIKEv2*)_manager.protocolConfiguration;
+    switch (p.auth) {
+        case GLVPNAuthUsername: p.password = secretValue(@"password"); break;
+        case GLVPNAuthSharedSecret: p.sharedSecret = secretValue(@"secret"); break;
+        case GLVPNAuthCertificate:
+            p.certificate = ike.identityData;
+            p.certificatePassword = ike.identityDataPassword;
+            break;
+    }
+    return p;
 }
 
 static void deleteSecrets(void) {

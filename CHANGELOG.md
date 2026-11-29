@@ -5,6 +5,15 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
 
 ## [main]
 
+### Send the away VPN to another device
+- Was: the away VPN had to be typed or imported from a `.mobileconfig` on every device.
+- Now: Settings → Away → Send to Another Device… shares the saved VPN, secrets and certificate included
+  (`GLAwayVPN profileWithSecrets`, `GLVPNProfile mobileConfigData`), as a `.gamelinkvpn` file: GameLink's own type
+  (`com.kgiann.gamelink.awayvpn`), not a `.mobileconfig` that iOS Settings would take. AirDrop on iPad drops it in
+  Files; Share → GameLink there (or Import Configuration Profile) asks to add the VPN (`GLAwayVPNViewController offerImportOfFileAtURL:over:`); iOS still asks once per device to allow it. The
+  file is deleted after sharing and after import, and Import Configuration Profile also accepts it.
+- Checked: round-trip unit tests for each sign-in method; iOS, Mac and tvOS builds. Not yet tried on a device.
+
 ### Reconnect when the network changes mid-stream
 - Was: the way to the host was picked once per connection, so Wi-Fi dropping at home ended the stream with an
   error, and coming home kept streaming over the VPN at the away bitrate.

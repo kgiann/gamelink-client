@@ -82,4 +82,66 @@
     XCTAssertEqualObjects(error, @"The profile has no IKEv2 VPN.");
 }
 
+#pragma mark - Export
+
+- (GLVPNProfile*)roundTrip:(GLVPNProfile*)p {
+    NSString* error = nil;
+    GLVPNProfile* back = [GLVPNProfile profileFromMobileConfig:[p mobileConfigData] error:&error];
+    XCTAssertNil(error);
+    XCTAssertEqualObjects(back.name, p.name);
+    XCTAssertEqualObjects(back.server, p.server);
+    XCTAssertEqualObjects(back.remoteID, p.remoteID);
+    XCTAssertEqualObjects(back.localID, p.localID);
+    XCTAssertEqual(back.auth, p.auth);
+    XCTAssertEqualObjects(back.encryption, p.encryption);
+    XCTAssertEqualObjects(back.integrity, p.integrity);
+    XCTAssertEqual(back.dhGroup, p.dhGroup);
+    return back;
+}
+
+- (GLVPNProfile*)homeProfile {
+    GLVPNProfile* p = [GLVPNProfile defaultProfile];
+    p.name = @"Home";
+    p.server = @"vpn.example.org";
+    p.remoteID = @"router";
+    p.localID = @"phone";
+    p.encryption = @"AES-128-GCM";
+    p.integrity = @"SHA2-512";
+    p.dhGroup = 20;
+    return p;
+}
+
+- (void)testExportUsernameRoundTrips {
+    GLVPNProfile* p = [self homeProfile];
+    p.username = @"me";
+    p.password = @"pw";
+    GLVPNProfile* back = [self roundTrip:p];
+    XCTAssertEqualObjects(back.username, @"me");
+    XCTAssertEqualObjects(back.password, @"pw");
+}
+
+- (void)testExportSharedSecretRoundTrips {
+    GLVPNProfile* p = [self homeProfile];
+    p.auth = GLVPNAuthSharedSecret;
+    p.sharedSecret = @"s3cret";
+    XCTAssertEqualObjects([self roundTrip:p].sharedSecret, @"s3cret");
+}
+
+- (void)testExportCertificateRoundTrips {
+    GLVPNProfile* p = [self homeProfile];
+    p.auth = GLVPNAuthCertificate;
+    p.certificate = [NSData dataWithBytes:"\x30\x82\x01\x02" length:4];
+    p.certificatePassword = @"cpw";
+    GLVPNProfile* back = [self roundTrip:p];
+    XCTAssertEqualObjects(back.certificate, p.certificate);
+    XCTAssertEqualObjects(back.certificatePassword, @"cpw");
+}
+
+- (void)testExportWithoutRemoteIDUsesTheServer {
+    GLVPNProfile* p = [self homeProfile];
+    p.remoteID = @"";
+    p.username = @"me";
+    XCTAssertEqualObjects([GLVPNProfile profileFromMobileConfig:[p mobileConfigData] error:NULL].remoteID, @"vpn.example.org");
+}
+
 @end
