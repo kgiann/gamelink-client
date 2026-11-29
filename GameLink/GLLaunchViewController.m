@@ -286,6 +286,7 @@ static void GLResetDisplayMode(void) {
     BOOL                      _menuPressConsumed;
 #endif
     BOOL                      _streamCancelled; // Back pressed on the stream's connecting screen
+    BOOL                      _streamTakenOver; // another device took the stream over
 
     // Connection state
     TemporaryHost*            _selectedHost;
@@ -328,6 +329,11 @@ static void GLResetDisplayMode(void) {
     [self buildOverlayUI];
     [self.navigationController setNavigationBarHidden:YES animated:NO];
 
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(streamTakenOver:)
+                                                 name:@"GameLinkStreamTakenOver"
+                                               object:nil];
+
     // Back on the stream's connecting screen (StreamFrameViewController).
     [[NSNotificationCenter defaultCenter] addObserver:self
                                              selector:@selector(streamCancelled:)
@@ -364,6 +370,10 @@ static void GLResetDisplayMode(void) {
 
 - (void)streamCancelled:(NSNotification*)notification {
     _streamCancelled = YES;
+}
+
+- (void)streamTakenOver:(NSNotification*)notification {
+    _streamTakenOver = YES;
 }
 
 #if TARGET_OS_TV
@@ -411,6 +421,10 @@ static void GLResetDisplayMode(void) {
         if (_streamCancelled) {
             _streamCancelled = NO;
             [self updateUI:GLStateError status:@"Connection Cancelled" detail:GL_PRESS @" Connect to try again."];
+        } else if (_streamTakenOver) {
+            _streamTakenOver = NO;
+            [self updateUI:GLStateStreamEnded status:@"Taken Over"
+                    detail:@"Another device is streaming now. " GL_PRESS @" Connect to stream here again."];
         } else {
             [self showStreamEndedState];
         }
@@ -946,9 +960,10 @@ static void GLResetDisplayMode(void) {
 
 // Another device already streaming from the host: a second stream joins it
 // (the host's one display, at the first device's resolution and HDR) and the
-// two devices' controllers get in each other's way. Ask first; Cancel is the
-// default. Hosts that do not say who streams (no status permission, older
-// host, no answer) just stream.
+// two devices' controllers get in each other's way. Ask first: Take Over (the
+// host ends the other stream; the game stays open and the display follows this
+// device), Stream Here Too, or Cancel. Hosts that do not say who streams (no
+// status permission, older host, no answer) just stream.
 - (void)checkOtherStreamsWithGeneration:(NSInteger)gen then:(void (^)(void))startStream {
     GLHostActionsClient* client = [[GLHostActionsClient alloc] initWithStreamConfig:_streamConfig];
     [client fetchCapabilities:^(GLHostCapabilities* caps, NSString* error) {
@@ -957,32 +972,63 @@ static void GLResetDisplayMode(void) {
             startStream();
             return;
         }
+        BOOL canTakeOver = [caps allows:GLHostActionTakeOver];
         [client fetchStatus:^(GLHostStatus* status, NSString* statusError) {
             if (gen != self->_connectGeneration) return;
             NSArray<NSString*>* others = [[NSOrderedSet orderedSetWithArray:status.clients ?: @[]] array];
-            if (others.count == 0) {
+            if (others.count > 0) {
+                [self askAboutOtherStreams:others canTakeOver:canTakeOver client:client generation:gen then:startStream];
+            } else if (status.ownStreams > 0 && canTakeOver) {
+                // This device's own stream is still counted (it was cut off, not
+                // ended): end it, so the new one gets its own display setup.
+                Log(LOG_I, @"Ending this device's lingering stream before streaming");
+                [self takeOverWithClient:client generation:gen then:startStream];
+            } else {
                 startStream();
-                return;
             }
-            [self askAboutOtherStreams:others generation:gen then:startStream];
         }];
     }];
 }
 
-- (void)askAboutOtherStreams:(NSArray<NSString*>*)others generation:(NSInteger)gen then:(void (^)(void))startStream {
+- (void)takeOverWithClient:(GLHostActionsClient*)client generation:(NSInteger)gen then:(void (^)(void))startStream {
+    [client runAction:GLHostActionTakeOver completion:^(GLHostActionResult* result, NSString* error) {
+        if (gen != self->_connectGeneration) return;
+        if (result == nil) {
+            [self showError:@"Could Not Take Over" detail:error ?: @"The host did not end the other stream." generation:gen];
+            return;
+        }
+        Log(LOG_I, @"Take over: %@", result.result);
+        startStream();
+    }];
+}
+
+- (void)askAboutOtherStreams:(NSArray<NSString*>*)others canTakeOver:(BOOL)canTakeOver client:(nullable GLHostActionsClient*)client
+                  generation:(NSInteger)gen then:(void (^)(void))startStream {
     NSString* who = others.count == 1 ? [NSString stringWithFormat:@"“%@” is", others.firstObject]
                                       : [NSString stringWithFormat:@"“%@” are", [others componentsJoinedByString:@"” and “"]];
-    UIAlertController* alert = [UIAlertController
-        alertControllerWithTitle:@"Already Streaming"
-                         message:[NSString stringWithFormat:@"%@ streaming from the host. Streaming here too shares that screen "
-                                                             "and its controllers, so neither works well.", who]
-                  preferredStyle:UIAlertControllerStyleAlert];
+    NSString* message = canTakeOver
+        ? [NSString stringWithFormat:@"%@ streaming from the host. Take Over ends that stream and continues here; the game keeps "
+                                      "running. Streaming here too shares its screen and controllers, so neither works well.", who]
+        : [NSString stringWithFormat:@"%@ streaming from the host. Streaming here too shares that screen "
+                                      "and its controllers, so neither works well.", who];
+    UIAlertController* alert = [UIAlertController alertControllerWithTitle:@"Already Streaming"
+                                                                   message:message
+                                                            preferredStyle:UIAlertControllerStyleAlert];
+    UIAlertAction* preferred = nil;
+    if (canTakeOver && client != nil) {
+        preferred = [self choiceAction:@"Take Over" style:UIAlertActionStyleDefault handler:^{
+            if (gen != self->_connectGeneration) return;
+            self->_statusLabel.text = @"Taking Over…";
+            [self takeOverWithClient:client generation:gen then:startStream];
+        }];
+        [alert addAction:preferred];
+    }
+    [alert addAction:[self choiceAction:@"Stream Here Too" style:UIAlertActionStyleDestructive handler:startStream]];
     UIAlertAction* cancel = [self choiceAction:@"Cancel" style:UIAlertActionStyleCancel handler:^{
         [self streamDeclinedWithGeneration:gen];
     }];
     [alert addAction:cancel];
-    [alert addAction:[self choiceAction:@"Stream Here Too" style:UIAlertActionStyleDestructive handler:startStream]];
-    alert.preferredAction = cancel;
+    alert.preferredAction = preferred ?: cancel;
     [self showChoice:alert];
 }
 

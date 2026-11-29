@@ -18,8 +18,11 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
 - Was: a second device connected straight into the stream another device was watching: the host gave it the same
   screen (at the first device's resolution and HDR) and the two devices' controllers got in each other's way.
 - Now: before streaming, the app asks the host who is streaming (`/gamelink/status` clients); if another device is,
-  "Already Streaming" names it and offers Cancel (default) or Stream Here Too (`GLLaunchViewController
-  checkOtherStreamsWithGeneration:`). Hosts that do not say (no status permission) stream as before.
+  "Already Streaming" names it and offers Take Over (when the host allows `take_over`: the host ends the other
+  stream, the game keeps running, the display follows this device's resolution and HDR), Stream Here Too, or Cancel
+  (`GLLaunchViewController checkOtherStreamsWithGeneration:`). The device taken over shows "Taken Over"
+  (termination code 0x80474C01). A device's own cut-off stream is ended silently first (`own_stream`). Hosts that do
+  not say (no status permission) stream as before.
 - Checked: iOS, Mac Catalyst and tvOS builds; the question on the iPhone simulator. Not tried against two real devices.
 
 ### iPhone, iPad and Mac screens in GameLink's look

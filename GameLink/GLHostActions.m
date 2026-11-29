@@ -16,6 +16,7 @@ NSString* const GLHostActionFocusSteam = @"focus_steam";
 NSString* const GLHostActionCloseWindow = @"close_window";
 NSString* const GLHostActionSteamLibrary = @"steam_library";
 NSString* const GLHostActionSteamLaunch = @"steam_launch";
+NSString* const GLHostActionTakeOver = @"take_over";
 
 static NSString* GLStringFromXml(const xmlChar* value) {
     if (value == NULL) {
@@ -201,6 +202,7 @@ static NSSet<NSString*>* GLCommaList(NSString* list) {
 @property (nonatomic, readwrite, copy) NSString* quitState;
 @property (nonatomic, readwrite, copy) NSString* quitResult;
 @property (nonatomic, readwrite) NSArray<NSString*>* clients;
+@property (nonatomic, readwrite) NSInteger ownStreams;
 @property (nonatomic, readwrite) BOOL steamRunning;
 @property (nonatomic, readwrite) BOOL bigPicture;
 @end
@@ -223,6 +225,7 @@ static NSSet<NSString*>* GLCommaList(NSString* list) {
     status.quitState = f[@"quit_state"].length > 0 ? f[@"quit_state"] : @"idle";
     status.quitResult = f[@"quit_result"] ?: @"";
     status.clients = answer.clients;
+    status.ownStreams = [f[@"own_stream"] integerValue];
     status.steamRunning = [f[@"steam_running"] integerValue] != 0;
     status.bigPicture = [f[@"big_picture"] integerValue] != 0;
     return status;

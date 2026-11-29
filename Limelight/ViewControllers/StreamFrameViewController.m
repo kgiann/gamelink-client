@@ -601,8 +601,20 @@
     });
 }
 
+// GameLink host: another device took over the stream (`take_over` action).
+static const int kGLErrorTakenOver = (int)0x80474C01;
+
 - (void)connectionTerminated:(int)errorCode {
     Log(LOG_I, @"Connection terminated: %d", errorCode);
+    if (errorCode == kGLErrorTakenOver) {
+        // Not an error: back to the first screen, which says so.
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [UIApplication sharedApplication].idleTimerDisabled = NO;
+            [[NSNotificationCenter defaultCenter] postNotificationName:@"GameLinkStreamTakenOver" object:self];
+            [self returnToMainFrame];
+        });
+        return;
+    }
     
     unsigned int portFlags = LiGetPortFlagsFromTerminationErrorCode(errorCode);
     unsigned int portTestResults = LiTestClientConnectivity(CONN_TEST_SERVER, 443, portFlags);

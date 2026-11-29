@@ -21,6 +21,7 @@ extern NSString* const GLHostActionFocusSteam;
 extern NSString* const GLHostActionCloseWindow;
 extern NSString* const GLHostActionSteamLibrary; // permission for /gamelink/steam/library and /art
 extern NSString* const GLHostActionSteamLaunch;  // permission for /gamelink/steam/launch
+extern NSString* const GLHostActionTakeOver;     // ends every stream, so this device streams alone
 
 @class GLHostAnswer;
 
@@ -70,7 +71,8 @@ extern NSString* const GLHostActionSteamLaunch;  // permission for /gamelink/ste
 @property (nonatomic, readonly) NSInteger sleepIn;                 // seconds, -1 when not pending
 @property (nonatomic, readonly, copy) NSString* quitState;         // idle | closing | killing | launching
 @property (nonatomic, readonly, copy) NSString* quitResult;        // closed | killed | no_game | failed | ""
-@property (nonatomic, readonly) NSArray<NSString*>* clients;
+@property (nonatomic, readonly) NSArray<NSString*>* clients;              // other devices' streams
+@property (nonatomic, readonly) NSInteger ownStreams;                     // this device's own (a stale one lingers up to 10 s)
 @property (nonatomic, readonly) BOOL steamRunning;                 // the console user's Steam client runs
 @property (nonatomic, readonly) BOOL bigPicture;                   // Big Picture is the window in front
 

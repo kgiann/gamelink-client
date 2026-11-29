@@ -105,6 +105,20 @@ static NSData* XML(NSString* string) {
     XCTAssertTrue(status.quitInProgress);
     XCTAssertEqualObjects(status.quitResult, @"");
     XCTAssertEqual(status.clients.count, 0u);
+    XCTAssertEqual(status.ownStreams, 0);
+}
+
+// Take over: the asking device's own stream is left out of clients and counted
+// in own_stream; the action answers with how many streams it ended.
+- (void)testOwnStreamAndTakeOver {
+    GLHostStatus* status = [GLHostStatus statusFromAnswer:[GLHostAnswer answerFromXML:XML(
+        @"<root status_code=\"200\"><game_running>0</game_running><clients/><own_stream>1</own_stream></root>")]];
+    XCTAssertEqual(status.clients.count, 0u);
+    XCTAssertEqual(status.ownStreams, 1);
+    GLHostActionResult* result = [GLHostActionResult resultFromAnswer:[GLHostAnswer answerFromXML:XML(
+        @"<root status_code=\"200\"><action>take_over</action><result>ended</result><ended>1</ended></root>")]];
+    XCTAssertEqualObjects(result.action, GLHostActionTakeOver);
+    XCTAssertEqualObjects(result.result, @"ended");
 }
 
 - (void)testActionResults {
