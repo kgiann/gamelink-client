@@ -13,6 +13,7 @@
 #import "DataManager.h"
 #import "StreamMenuOverlay.h"
 #import "GLStyle.h"
+#import "GLHostActionsClient.h"
 
 #include <sys/socket.h>
 #include <netinet/in.h>
@@ -604,18 +605,44 @@
 // GameLink host: another device took over the stream (`take_over` action).
 static const int kGLErrorTakenOver = (int)0x80474C01;
 
+- (void)streamTakenOver {
+    // Not an error: back to the first screen, which says so.
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [UIApplication sharedApplication].idleTimerDisabled = NO;
+        [[NSNotificationCenter defaultCenter] postNotificationName:@"GameLinkStreamTakenOver" object:self];
+        [self returnToMainFrame];
+    });
+}
+
 - (void)connectionTerminated:(int)errorCode {
     Log(LOG_I, @"Connection terminated: %d", errorCode);
     if (errorCode == kGLErrorTakenOver) {
-        // Not an error: back to the first screen, which says so.
-        dispatch_async(dispatch_get_main_queue(), ^{
-            [UIApplication sharedApplication].idleTimerDisabled = NO;
-            [[NSNotificationCenter defaultCenter] postNotificationName:@"GameLinkStreamTakenOver" object:self];
-            [self returnToMainFrame];
-        });
+        [self streamTakenOver];
         return;
     }
-    
+    if (errorCode == -1 && _streamStarted) {
+        // The host disconnected without saying why (the take-over notice is one
+        // UDP packet and can be lost): if another device streams now, it took
+        // over. Otherwise report the disconnect as usual.
+        GLHostActionsClient* client = [[GLHostActionsClient alloc] initWithStreamConfig:self.streamConfig];
+        [client fetchStatus:^(GLHostStatus* status, NSString* error) {
+            if (status.clients.count > 0) {
+                Log(LOG_I, @"Disconnected while %@ streams: taken over", [status.clients componentsJoinedByString:@", "]);
+                [self streamTakenOver];
+            } else {
+                dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                    [self reportTermination:errorCode];
+                });
+            }
+        }];
+        return;
+    }
+    [self reportTermination:errorCode];
+}
+
+// Moonlight's handling of a stream that ended: an alert for errors (runs the
+// port test, so not on the main thread).
+- (void)reportTermination:(int)errorCode {
     unsigned int portFlags = LiGetPortFlagsFromTerminationErrorCode(errorCode);
     unsigned int portTestResults = LiTestClientConnectivity(CONN_TEST_SERVER, 443, portFlags);
     
