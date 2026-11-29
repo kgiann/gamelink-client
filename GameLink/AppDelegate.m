@@ -23,6 +23,15 @@
 
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)connectionOptions {
     self.window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+#if TARGET_OS_MACCATALYST
+    // The Mac window: titled GameLink (Window menu, Mission Control) without a
+    // title bar over the art, and no smaller than the screens still fit.
+    UIWindowScene* windowScene = (UIWindowScene*)scene;
+    windowScene.title = @"GameLink";
+    windowScene.titlebar.titleVisibility = UITitlebarTitleVisibilityHidden;
+    windowScene.titlebar.toolbar = nil;
+    windowScene.sizeRestrictions.minimumSize = CGSizeMake(640, 420);
+#endif
 
     // Shared Moonlight code still finds the window through the app delegate
     // (e.g. StreamFrameViewController's tvOS display-mode switching).
@@ -87,6 +96,45 @@ static NSString* DB_NAME = @"GameLink_iOS.sqlite";
     [[GLControllerTracker sharedTracker] start];
     return YES;
 }
+
+#if !TARGET_OS_TV
+// The menu bar on the Mac (and the keyboard shortcuts on iPad and iPhone):
+// Settings… in the app menu, and a Stream menu. The commands go to whichever
+// screen handles them (GLLaunchViewController, StreamFrameViewController);
+// elsewhere they are greyed out.
+- (void)buildMenuWithBuilder:(id<UIMenuBuilder>)builder {
+    [super buildMenuWithBuilder:builder];
+    if (builder.system != UIMenuSystem.mainSystem) {
+        return;
+    }
+    [builder removeMenuForIdentifier:UIMenuFormat];
+    [builder removeMenuForIdentifier:UIMenuToolbar];
+    if (@available(iOS 16.0, *)) {
+        [builder removeMenuForIdentifier:UIMenuDocument];  // Duplicate, Move, Rename…, Export As…
+        [builder removeMenuForIdentifier:UIMenuSidebar];
+    }
+
+    UIKeyCommand* settings = [UIKeyCommand commandWithTitle:@"Settings…" image:nil action:NSSelectorFromString(@"showSettings:")
+                                                      input:@"," modifierFlags:UIKeyModifierCommand propertyList:nil];
+    [builder insertChildMenu:[UIMenu menuWithTitle:@"" image:nil identifier:@"com.kgiann.GameLink.settings"
+                                           options:UIMenuOptionsDisplayInline children:@[ settings ]]
+           atStartOfMenuForIdentifier:UIMenuPreferences];
+
+    UIKeyModifierFlags modifiers = UIKeyModifierControl | UIKeyModifierAlternate | UIKeyModifierShift;
+    UIKeyCommand* menu = [UIKeyCommand commandWithTitle:@"Show Stream Menu" image:nil action:NSSelectorFromString(@"showStreamMenu:")
+                                                  input:@"m" modifierFlags:modifiers propertyList:nil];
+    UIKeyCommand* disconnect = [UIKeyCommand commandWithTitle:@"Disconnect" image:nil action:NSSelectorFromString(@"disconnectStream:")
+                                                        input:@"q" modifierFlags:modifiers propertyList:nil];
+    for (UIKeyCommand* command in @[ menu, disconnect ]) {
+        if (@available(iOS 15.0, *)) {
+            command.wantsPriorityOverSystemBehavior = YES;
+        }
+    }
+    [builder insertSiblingMenu:[UIMenu menuWithTitle:@"Stream" image:nil identifier:@"com.kgiann.GameLink.stream"
+                                             options:0 children:@[ menu, disconnect ]]
+                afterMenuForIdentifier:UIMenuView];
+}
+#endif
 
 - (void)applicationWillTerminate:(UIApplication *)application {
     [self saveContext];
