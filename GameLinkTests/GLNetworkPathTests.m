@@ -85,4 +85,53 @@ static GLInterfaceAddress* iface(NSString* name, NSString* addr, NSString* mask)
     XCTAssertFalse([GLNetworkPath isTunnelInterfaceName:@"en0"]);
 }
 
+#pragma mark - Reconnecting during a stream
+
+- (BOOL)reconnectFrom:(NSArray*)before to:(NSArray*)after routedVia:(NSString*)route awayVPN:(BOOL)vpn {
+    GLNetworkPath* from = [GLNetworkPath pathToAddress:[self host] interfaces:before routedVia:nil];
+    GLNetworkPath* to = [GLNetworkPath pathToAddress:[self host] interfaces:after routedVia:route];
+    return [GLNetworkPath shouldReconnectFrom:from to:to interfaces:after hostAddress:[self host] awayVPN:vpn];
+}
+
+- (void)testHomeWiFiDroppedReconnectsOverTheVPN {
+    NSArray* home = @[ iface(@"en0", @"192.168.0.12", @"255.255.255.0") ];
+    NSArray* cellular = @[ iface(@"pdp_ip0", @"10.20.30.40", @"255.255.255.255") ];
+    XCTAssertTrue([self reconnectFrom:home to:cellular routedVia:@"pdp_ip0" awayVPN:YES]);
+    // No away VPN: nothing to reconnect over; the stream ends as before.
+    XCTAssertFalse([self reconnectFrom:home to:cellular routedVia:@"pdp_ip0" awayVPN:NO]);
+}
+
+- (void)testHomeStaysWhileItsInterfaceDoes {
+    NSArray* home = @[ iface(@"en0", @"192.168.0.12", @"255.255.255.0") ];
+    NSArray* plusVPN = @[ iface(@"en0", @"192.168.0.12", @"255.255.255.0"), iface(@"utun4", @"192.168.0.200", @"255.255.255.0") ];
+    XCTAssertFalse([self reconnectFrom:home to:home routedVia:@"en0" awayVPN:YES]);
+    XCTAssertFalse([self reconnectFrom:home to:plusVPN routedVia:@"utun4" awayVPN:YES]);
+    // A Mac plugging in Ethernet keeps streaming over Wi-Fi.
+    NSArray* both = @[ iface(@"en0", @"192.168.0.20", @"255.255.255.0"), iface(@"en1", @"192.168.0.12", @"255.255.255.0") ];
+    NSArray* wifi = @[ iface(@"en1", @"192.168.0.12", @"255.255.255.0") ];
+    XCTAssertFalse([self reconnectFrom:wifi to:both routedVia:@"en0" awayVPN:NO]);
+}
+
+- (void)testHomeInterfaceSwapReconnects {
+    NSArray* wifi = @[ iface(@"en1", @"192.168.0.12", @"255.255.255.0") ];
+    NSArray* ethernet = @[ iface(@"en0", @"192.168.0.20", @"255.255.255.0") ];
+    XCTAssertTrue([self reconnectFrom:wifi to:ethernet routedVia:@"en0" awayVPN:NO]);
+}
+
+- (void)testBackHomeLeavesTheVPN {
+    NSArray* vpn = @[ iface(@"pdp_ip0", @"10.20.30.40", @"255.255.255.255"), iface(@"utun4", @"192.168.0.200", @"255.255.255.0") ];
+    NSArray* home = @[ iface(@"en0", @"192.168.0.12", @"255.255.255.0"), iface(@"utun4", @"192.168.0.200", @"255.255.255.0") ];
+    XCTAssertTrue([self reconnectFrom:vpn to:home routedVia:@"utun4" awayVPN:YES]);
+    XCTAssertFalse([self reconnectFrom:vpn to:vpn routedVia:@"utun4" awayVPN:YES]);
+    // Leaving one VPN network for another: the VPN follows by itself.
+    NSArray* otherWiFi = @[ iface(@"en0", @"10.0.0.5", @"255.255.255.0"), iface(@"utun4", @"192.168.0.200", @"255.255.255.0") ];
+    XCTAssertFalse([self reconnectFrom:vpn to:otherWiFi routedVia:@"utun4" awayVPN:YES]);
+}
+
+- (void)testUnknownHostNeverReconnects {
+    NSArray* home = @[ iface(@"en0", @"192.168.0.12", @"255.255.255.0") ];
+    GLNetworkPath* unknown = [GLNetworkPath pathOfKind:GLNetworkPathUnknown];
+    XCTAssertFalse([GLNetworkPath shouldReconnectFrom:unknown to:unknown interfaces:home hostAddress:0 awayVPN:YES]);
+}
+
 @end

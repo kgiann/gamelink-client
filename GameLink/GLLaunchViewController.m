@@ -23,6 +23,7 @@
 #import "DiscoveryWorker.h"
 #import "GLNetworkPath.h"
 #import "GLAwayVPN.h"
+#import "GLStreamWatch.h"
 #import "WakeOnLanManager.h"
 #import "ControllerSupport.h"
 #import "GLHostActionsClient.h"
@@ -289,6 +290,8 @@ static void GLResetDisplayMode(void) {
 #endif
     BOOL                      _streamCancelled; // Back pressed on the stream's connecting screen
     BOOL                      _streamTakenOver; // another device took the stream over
+    NSString*                 _pathHostAddress; // the host's LAN address the path was decided for
+    BOOL                      _networkReconnect; // this attempt reconnects after a network change
 
     // Connection state
     TemporaryHost*            _selectedHost;
@@ -420,8 +423,15 @@ static void GLResetDisplayMode(void) {
     // The host app keeps running; Connect resumes it.
     if (_streamingState == GLStreamingStateActive) {
         _streamingState = GLStreamingStateInactive;
+        BOOL reconnect = [[GLStreamWatch shared] takeReconnectRequest];
+        [[GLStreamWatch shared] stop];
         [[GLAwayVPN shared] disconnectSoon];
-        if (_streamCancelled) {
+        if (reconnect && !_streamCancelled && !_streamTakenOver) {
+            // The network changed under the stream: connect again over the new
+            // one. The host kept the game running, so this resumes it.
+            [self startConnectionAfterNetworkChange:YES];
+            [self updateUI:GLStateConnecting status:@"Reconnecting…" detail:@"The network changed."];
+        } else if (_streamCancelled) {
             _streamCancelled = NO;
             [self updateUI:GLStateError status:@"Connection Cancelled" detail:GL_PRESS @" Connect to try again."];
         } else if (_streamTakenOver) {
@@ -640,9 +650,14 @@ static void GLResetDisplayMode(void) {
 #pragma mark - Connection Entry Point
 
 - (void)startConnection {
+    [self startConnectionAfterNetworkChange:NO];
+}
+
+- (void)startConnectionAfterNetworkChange:(BOOL)networkReconnect {
     // Invalidate any in-flight attempt and start a fresh generation.
     _connectGeneration++;
     NSInteger gen = _connectGeneration;
+    _networkReconnect = networkReconnect;
 
     NSString* hostAddress = [[NSUserDefaults standardUserDefaults] stringForKey:kGLHostAddress];
     NSString* appName = [[NSUserDefaults standardUserDefaults] stringForKey:kGLAppName];
@@ -800,8 +815,18 @@ static void GLResetDisplayMode(void) {
         }
     }
 
+    if (path.kind == GLNetworkPathHome && [GLAwayVPN shared].startedByUs) {
+        // Back home: GameLink's VPN isn't needed any more.
+        [[GLAwayVPN shared] disconnect];
+    }
+
     Log(LOG_I, @"Network path to %@: %@", lanAddress, path);
     [GLNetworkPath setCurrent:path];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (gen == self->_connectGeneration) {
+            self->_pathHostAddress = lanAddress;
+        }
+    });
     return YES;
 }
 
@@ -863,6 +888,7 @@ static void GLResetDisplayMode(void) {
                 if (gen != self->_connectGeneration) return; // cancelled while asking
                 self->_connecting = NO;
                 self->_streamingState = GLStreamingStateActive;
+                [[GLStreamWatch shared] startWithHostAddress:self->_pathHostAddress path:[GLNetworkPath current]];
                 [self performSegueWithIdentifier:@"createStreamFrame" sender:nil];
             };
 #if TARGET_OS_TV
@@ -887,6 +913,9 @@ static void GLResetDisplayMode(void) {
     _streamConfig.appID = app.id;
     _streamConfig.appName = app.name;
     _streamConfig.serverCert = app.host.serverCert;
+    // Back after a network change: the host is mid-session, so it must not
+    // restart Big Picture (and play its startup movie) for the new stream.
+    _streamConfig.gameLinkDirectLaunch = _networkReconnect;
 
     DataManager* dataMan = [[DataManager alloc] init];
     TemporarySettings* settings = [dataMan getSettings];
@@ -996,6 +1025,7 @@ static void GLResetDisplayMode(void) {
 - (void)applicationDidEnterBackground:(NSNotification *)notification {
     // Leaving the app ends the stream: GameLink's VPN goes with it (it comes
     // back with the reconnect on return, if still needed).
+    [[GLStreamWatch shared] stop];
     [[GLAwayVPN shared] disconnect];
 
     // If we're mid-connect (not yet streaming), cancel it and reconnect when we

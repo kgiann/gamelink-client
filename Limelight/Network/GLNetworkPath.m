@@ -184,6 +184,37 @@ static GLNetworkPath* currentPath;
     return path;
 }
 
++ (BOOL)lanInterface:(NSString*)name reaches:(uint32_t)address in:(NSArray<GLInterfaceAddress*>*)interfaces {
+    for (GLInterfaceAddress* a in interfaces) {
+        if ([a.name isEqualToString:name] && a.up && a.address != 0 && a.netmask != 0 &&
+            (a.address & a.netmask) == (address & a.netmask)) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
++ (BOOL)shouldReconnectFrom:(GLNetworkPath*)from
+                         to:(GLNetworkPath*)to
+                 interfaces:(NSArray<GLInterfaceAddress*>*)interfaces
+                hostAddress:(uint32_t)address
+                    awayVPN:(BOOL)awayVPN {
+    if (address == 0 || to.kind == GLNetworkPathUnknown) {
+        return NO;
+    }
+    if (to.kind == GLNetworkPathNone && !awayVPN) {
+        return NO;
+    }
+    if (from.kind == GLNetworkPathHome) {
+        return from.interfaceName == nil || ![self lanInterface:from.interfaceName reaches:address in:interfaces];
+    }
+    return to.kind == GLNetworkPathHome;
+}
+
++ (BOOL)shouldReconnectFrom:(GLNetworkPath*)from to:(GLNetworkPath*)to hostAddress:(uint32_t)address awayVPN:(BOOL)awayVPN {
+    return [self shouldReconnectFrom:from to:to interfaces:[self systemInterfaces] hostAddress:address awayVPN:awayVPN];
+}
+
 + (GLNetworkPath*)current {
     @synchronized (self) {
         return currentPath ?: [self kind:GLNetworkPathUnknown interface:nil];

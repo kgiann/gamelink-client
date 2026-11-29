@@ -5,6 +5,17 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
 
 ## [main]
 
+### Reconnect when the network changes mid-stream
+- Was: the way to the host was picked once per connection, so Wi-Fi dropping at home ended the stream with an
+  error, and coming home kept streaming over the VPN at the away bitrate.
+- Now: `GLStreamWatch` watches the network during a stream (`nw_path_monitor`, 2 s to settle) and ends it to
+  connect again over the new path when Wi-Fi drops at home (with an away VPN set up) or the home network comes
+  back while on a VPN; a stream that breaks soon after a network change reconnects instead of showing its error.
+  The host keeps the game running, so it resumes, and the reconnect sends `gamelinkDirectLaunch=1` so the host
+  doesn't restart Big Picture or play its startup movie. At home GameLink's VPN now goes off straight away. At
+  most 3 reconnects in 2 minutes.
+- Checked: unit tests for the reconnect decision; iOS, Mac and tvOS builds. Not yet tried on a device.
+
 ### Home network only at home, GameLink's own VPN away
 - Was: at home the iPhone sometimes sent the connection over cellular (when iOS judged Wi-Fi poor, `g1.lan` was
   looked up on cellular), and away from home the VPN had to be turned on by hand before connecting.

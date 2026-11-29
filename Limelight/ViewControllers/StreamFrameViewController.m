@@ -16,6 +16,7 @@
 #import "GLKeyboardOverlay.h"
 #import "GLStyle.h"
 #import "GLHostActionsClient.h"
+#import "GLStreamWatch.h"
 
 #include <sys/socket.h>
 #include <netinet/in.h>
@@ -412,6 +413,12 @@
     NSOperationQueue* opQueue = [[NSOperationQueue alloc] init];
     [opQueue addOperation:_streamMan];
     
+    // The network changed under the stream: end it; the launch screen connects again.
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(reconnectForNetworkChange:)
+                                                 name:GLStreamWatchReconnectNotification
+                                               object:nil];
+
     [[NSNotificationCenter defaultCenter] addObserver:self
                                              selector:@selector(applicationWillResignActive:)
                                                  name:UIApplicationWillResignActiveNotification
@@ -706,11 +713,20 @@ static const int kGLErrorTakenOver = (int)0x80474C01;
     });
 }
 
+- (void)reconnectForNetworkChange:(NSNotification*)notification {
+    Log(LOG_I, @"Ending the stream to reconnect over the new network");
+    [self returnToMainFrame];
+}
+
 - (void)connectionTerminated:(int)errorCode {
     Log(LOG_I, @"Connection terminated: %d", errorCode);
     if (errorCode == kGLErrorTakenOver) {
         [self streamTakenOver];
         return;
+    }
+    if (_streamStarted && errorCode != ML_ERROR_GRACEFUL_TERMINATION &&
+        [[GLStreamWatch shared] shouldReconnectAfterDrop]) {
+        return; // GLStreamWatchReconnectNotification ends the stream
     }
     if (errorCode == -1 && _streamStarted) {
         // The host disconnected without saying why (the take-over notice is one

@@ -50,6 +50,20 @@ typedef NS_ENUM(NSInteger, GLNetworkPathKind) {
 + (BOOL)isLanInterfaceName:(NSString*)name;    // en*, bridge*
 + (BOOL)isTunnelInterfaceName:(NSString*)name; // utun*, ipsec*, ppp*, tun*, tap*
 
+// While streaming over `from`, whether to end the stream and connect again
+// now that the interfaces are these and the path is `to`. At home: only once
+// the interface the stream is pinned to has left the host's subnet (Wi-Fi
+// dropped). Away: once the home network is back. Never when there is nothing
+// to connect over (no home network and no away VPN). Pure; unit-tested.
++ (BOOL)shouldReconnectFrom:(GLNetworkPath*)from
+                         to:(GLNetworkPath*)to
+                 interfaces:(NSArray<GLInterfaceAddress*>*)interfaces
+                hostAddress:(uint32_t)address
+                    awayVPN:(BOOL)awayVPN;
+
+// The same, from the device's interfaces now.
++ (BOOL)shouldReconnectFrom:(GLNetworkPath*)from to:(GLNetworkPath*)to hostAddress:(uint32_t)address awayVPN:(BOOL)awayVPN;
+
 // The IPv4 address in "a.b.c.d" or "a.b.c.d:port", or 0 if it isn't one.
 + (uint32_t)ipv4FromAddressString:(nullable NSString*)hostAddress;
 
