@@ -327,10 +327,12 @@ static NSString* const kMatchingDeviceIDKey = @"persistentIdentifier";
 - (void)rumble:(GCController*)controller {
     if (@available(iOS 14.0, tvOS 14.0, *)) {
         if (controller.haptics == nil) {
+            NSLog(@"GameLink identify: \"%@\" has no haptics", controller.vendorName);
             return;
         }
         CHHapticEngine* engine = [controller.haptics createEngineWithLocality:GCHapticsLocalityDefault];
         if (engine == nil) {
+            NSLog(@"GameLink identify: \"%@\" gave no haptic engine", controller.vendorName);
             return;
         }
         NSError* error = nil;
@@ -341,9 +343,12 @@ static NSString* const kMatchingDeviceIDKey = @"persistentIdentifier";
         CHHapticPattern* pattern = [[CHHapticPattern alloc] initWithEvents:@[ event ] parameters:@[] error:&error];
         id<CHHapticPatternPlayer> player = pattern != nil ? [engine createPlayerWithPattern:pattern error:&error] : nil;
         if (player == nil || ![engine startAndReturnError:&error]) {
+            NSLog(@"GameLink identify: \"%@\" haptics failed: %@", controller.vendorName, error);
             return;
         }
-        [player startAtTime:CHHapticTimeImmediate error:&error];
+        if (![player startAtTime:CHHapticTimeImmediate error:&error]) {
+            NSLog(@"GameLink identify: \"%@\" haptics failed: %@", controller.vendorName, error);
+        }
         [_engines addObject:engine];
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             [engine stopWithCompletionHandler:nil];

@@ -1096,6 +1096,10 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
                 [ControllerButtonRemap detectedTypeForGamepad:controller]);
             
             // Detect supported haptics localities
+            Log(LOG_I, @"Controller haptics: player %d, %@", limeController.playerIndex,
+                controller.haptics == nil ? @"none" :
+                [NSString stringWithFormat:@"localities [%@]",
+                 [[controller.haptics.supportedLocalities.allObjects sortedArrayUsingSelector:@selector(compare:)] componentsJoinedByString:@", "]]);
             if (controller.haptics) {
                 if ([controller.haptics.supportedLocalities containsObject:GCHapticsLocalityHandles]) {
                     capabilities |= LI_CCAP_RUMBLE;
