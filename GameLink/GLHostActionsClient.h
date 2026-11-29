@@ -23,6 +23,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)fetchCapabilities:(void (^)(GLHostCapabilities* _Nullable caps, NSString* _Nullable error))completion;
 - (void)fetchStatus:(void (^)(GLHostStatus* _Nullable status, NSString* _Nullable error))completion;
 - (void)runAction:(NSString*)action completion:(void (^)(GLHostActionResult* _Nullable result, NSString* _Nullable error))completion;
+// An action that takes a state (pointer: on / off).
+- (void)runAction:(NSString*)action state:(nullable NSString*)state completion:(void (^)(GLHostActionResult* _Nullable result, NSString* _Nullable error))completion;
 
 // Starts an installed Steam game; replace quits the running game first. The
 // answer is given for 409 too (another game running), with error set.

@@ -34,6 +34,9 @@
                   config:(StreamConfiguration*)streamConfig;
 - (void) showOnScreenControls;
 - (OnScreenControlsLevel) getCurrentOscState;
+// Shows the system keyboard, whose typing goes to the host as key presses, or
+// hides it (also the three-finger tap).
+- (void) toggleKeyboard;
 
 #if !TARGET_OS_TV
 - (void) updateCursorLocation:(CGPoint)location isMouse:(BOOL)isMouse;

@@ -17,6 +17,7 @@ NSString* const GLHostActionCloseWindow = @"close_window";
 NSString* const GLHostActionSteamLibrary = @"steam_library";
 NSString* const GLHostActionSteamLaunch = @"steam_launch";
 NSString* const GLHostActionTakeOver = @"take_over";
+NSString* const GLHostActionPointer = @"pointer";
 
 static NSString* GLStringFromXml(const xmlChar* value) {
     if (value == NULL) {

@@ -12,6 +12,7 @@
 #import "ControllerSupport.h"
 #import "DataManager.h"
 #import "StreamMenuOverlay.h"
+#import "GLMouseMode.h"
 #import "GLStyle.h"
 #import "GLHostActionsClient.h"
 
@@ -40,6 +41,8 @@
 @implementation StreamFrameViewController {
     ControllerSupport *_controllerSupport;
     id<StreamMenuOverlay> _menuOverlay; // GameLink in-stream menu; nil in the Moonlight targets
+    GLMouseMode *_mouseMode;            // GameLink mouse mode; nil in the Moonlight targets
+    BOOL _hostMouseModeOn;              // what the host was last told
     RemoteNavInput* _remoteNav;         // GameLink tvOS: the Siri Remote as a gamepad
     StreamManager *_streamMan;
     TemporarySettings *_settings;
@@ -239,6 +242,20 @@
     if ([menuClass conformsToProtocol:@protocol(StreamMenuOverlay)]) {
         _menuOverlay = [[menuClass alloc] initWithViewController:self config:self.streamConfig delegate:self];
         _controllerSupport.selectHoldTime = [menuClass holdTime];
+
+        // No mouse input reaches the host until mouse mode is on (GLMouseMode).
+        _mouseMode = [[GLMouseMode alloc] init];
+#if TARGET_OS_MACCATALYST
+        _mouseMode.automaticWithoutGamepad = YES;
+#endif
+        GLSetMouseForwardingEnabled(NO);
+        GLSetRelativeMouseEnabled(NO);
+#if !TARGET_OS_TV
+        if (@available(iOS 14.0, *)) {
+            [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(pointerLockStateChanged:)
+                                                         name:UIPointerLockStateDidChangeNotification object:nil];
+        }
+#endif
     }
     
     _streamView = [[StreamView alloc] initWithFrame:self.view.frame];
@@ -494,6 +511,7 @@
 }
 
 - (void) returnToMainFrame {
+    [self endMouseMode];
     // Reset display mode back to default
     [self updatePreferredDisplayMode:NO];
     
@@ -591,6 +609,7 @@
         [self->_controllerSupport connectionEstablished];
         
         [self->_menuOverlay streamStarted];
+        [self updateMouseMode];
         
         if (self->_settings.statsOverlay) {
             self->_statsUpdateTimer = [NSTimer scheduledTimerWithTimeInterval:1.0f
@@ -902,6 +921,7 @@ static const int kGLErrorTakenOver = (int)0x80474C01;
         [self setNeedsUpdateOfHomeIndicatorAutoHidden];
     }
 #endif
+    [self updateMouseMode];
 }
 
 - (void)mousePresenceChanged {
@@ -910,6 +930,118 @@ static const int kGLErrorTakenOver = (int)0x80474C01;
         [self setNeedsUpdateOfPrefersPointerLocked];
     }
 #endif
+    [self updateMouseMode];
+}
+
+#pragma mark - Mouse mode (GameLink)
+
+// Brings everything in line with GLMouseMode: what mouse input may go to the
+// host, whether controllers drive the cursor, what the host is told, and the
+// pointer lock. Called whenever an input of the rules changes.
+- (void) updateMouseMode {
+    if (_mouseMode == nil) {
+        return;
+    }
+    _mouseMode.hostSupported = _menuOverlay.hostSupportsMouseMode;
+    _mouseMode.gamepadCount = [_controllerSupport padCountForMouseMode];
+    _mouseMode.menuOpen = _menuOverlay.isOpen;
+
+    BOOL active = _streamStarted && _mouseMode.active;
+    BOOL forwarding = _streamStarted && _mouseMode.forwarding;
+    if (GLMouseForwardingEnabled() && !forwarding) {
+        GLSetMouseForwardingEnabled(NO);
+        [_controllerSupport releaseMouseButtons];
+    }
+    GLSetMouseForwardingEnabled(forwarding);
+    _controllerSupport.controllerDrivesCursor = _streamStarted && _mouseMode.controllerDrivesCursor;
+
+    if (active != _hostMouseModeOn) {
+        _hostMouseModeOn = active;
+        Log(LOG_I, @"Mouse mode %@ (%lu pads)", active ? @"on" : @"off", (unsigned long)_mouseMode.gamepadCount);
+        [_menuOverlay sendMouseMode:active];
+        if (active) {
+            [self showMouseModeHint];
+        }
+    }
+    _menuOverlay.mouseModeOn = active;
+    [self updateRelativeMouse];
+
+#if !TARGET_OS_TV
+    if (@available(iOS 14.0, *)) {
+        [self setNeedsUpdateOfPrefersPointerLocked];
+    }
+#endif
+}
+
+#if !TARGET_OS_TV
+// The pointer was captured or let go (window not full screen, app in the
+// background, menu open): relative GCMouse motion while captured, the pointer's
+// position otherwise, so the host's cursor never drifts from the Mac's.
+- (void) pointerLockStateChanged:(NSNotification*)note API_AVAILABLE(ios(14.0)) {
+    [self updateRelativeMouse];
+}
+#endif
+
+- (void) updateRelativeMouse {
+    if (_mouseMode == nil) {
+        return;
+    }
+    BOOL relative = YES;
+#if !TARGET_OS_TV
+    if (@available(iOS 14.0, *)) {
+        UIWindowScene* scene = self.view.window.windowScene;
+        relative = scene != nil && scene.pointerLockState.isLocked;
+    }
+#endif
+    if (relative != GLRelativeMouseEnabled()) {
+        Log(LOG_I, @"Mouse mode: pointer %@", relative ? @"captured (relative motion)" : @"not captured (absolute position)");
+        GLSetRelativeMouseEnabled(relative);
+        [_controllerSupport releaseMouseButtons];
+    }
+}
+
+- (void) showMouseModeHint {
+    NSString* hint;
+    if (_mouseMode.controllerDrivesCursor) {
+        hint = @"Mouse mode: the left stick moves the cursor, A clicks, B right-clicks. Turn it off in the stream menu.";
+    }
+#if !TARGET_OS_TV
+    else if ([ControllerSupport hasKeyboardOrMouse] && UIDevice.currentDevice.userInterfaceIdiom != UIUserInterfaceIdiomPhone) {
+        hint = @"Mouse mode · ⌃⌥⇧Z turns it off · ⌃⌥⇧M opens the stream menu";
+    }
+    else {
+        hint = @"Mouse mode: drag to move the cursor, tap to click. Turn it off in the stream menu.";
+    }
+#else
+    else {
+        hint = @"Mouse mode: swipe on the remote to move the cursor. Turn it off in the stream menu.";
+    }
+#endif
+    [_menuOverlay showHint:hint];
+}
+
+// The stream is ending: stop sending mouse input; the host turns its cursor
+// off with the stream.
+- (void) endMouseMode {
+    if (_mouseMode == nil) {
+        return;
+    }
+    GLSetMouseForwardingEnabled(NO);
+    _controllerSupport.controllerDrivesCursor = NO;
+    _hostMouseModeOn = NO;
+}
+
+- (void) streamMenuCapabilitiesChanged {
+    [self updateMouseMode];
+}
+
+- (void) streamMenuToggleMouseMode {
+    [_mouseMode toggle];
+    [self updateMouseMode];
+}
+
+- (void) streamMenuShowKeyboard {
+    [_streamView toggleKeyboard];
 }
 
 - (void) streamExitRequested {
@@ -943,6 +1075,7 @@ static const int kGLErrorTakenOver = (int)0x80474C01;
     _remoteNav.enabled = NO;
 #endif
     _controllerSupport.inputCaptured = YES;
+    [self updateMouseMode];
 #if TARGET_OS_TV
     // Let the focus engine drive the menu from the Siri Remote and controllers
     [self updateControllerUserInteraction];
@@ -953,6 +1086,7 @@ static const int kGLErrorTakenOver = (int)0x80474C01;
 
 - (void) streamMenuDidClose {
     _controllerSupport.inputCaptured = NO;
+    [self updateMouseMode];
 #if TARGET_OS_TV
     [self updateControllerUserInteraction];
     _remoteNav.enabled = YES;
@@ -992,7 +1126,25 @@ static const int kGLErrorTakenOver = (int)0x80474C01;
     }
 }
 
+// Stream > Mouse Mode (⌃⌥⇧Z): turns mouse mode on or off, which frees the
+// Mac's pointer or captures it.
+- (void)toggleMouseMode:(id)sender {
+    if (_streamStarted && _mouseMode != nil) {
+        [self streamMenuToggleMouseMode];
+    }
+}
+
+- (void)validateCommand:(UICommand*)command {
+    [super validateCommand:command];
+    if (command.action == @selector(toggleMouseMode:)) {
+        command.state = _hostMouseModeOn ? UIMenuElementStateOn : UIMenuElementStateOff;
+    }
+}
+
 - (BOOL)canPerformAction:(SEL)action withSender:(id)sender {
+    if (action == @selector(toggleMouseMode:)) {
+        return _streamStarted && _mouseMode != nil && _menuOverlay.hostSupportsMouseMode && !_menuOverlay.isOpen;
+    }
     if (action == @selector(showStreamMenu:)) {
         return _menuOverlay != nil && _streamStarted && !_menuOverlay.isOpen;
     }
@@ -1068,7 +1220,12 @@ static const int kGLErrorTakenOver = (int)0x80474C01;
 - (BOOL)prefersPointerLocked {
     // Pointer lock breaks the UIKit mouse APIs, which is a problem because
     // GCMouse is horribly broken on iOS 14.0 for certain mice. Only lock
-    // the cursor if there is a GCMouse present.
+    // the cursor if there is a GCMouse present. GameLink: and only in mouse
+    // mode with the menu closed, so the Mac's pointer and menu bar stay usable
+    // otherwise.
+    if (_mouseMode != nil && !GLMouseForwardingEnabled()) {
+        return NO;
+    }
     return [GCMouse mice].count > 0;
 }
 #endif

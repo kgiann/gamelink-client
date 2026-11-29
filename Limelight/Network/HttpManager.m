@@ -315,12 +315,21 @@
 }
 
 - (NSURLRequest*) newGameLinkActionRequest:(NSString*)actionId {
+    return [self newGameLinkActionRequest:actionId state:nil];
+}
+
+- (NSURLRequest*) newGameLinkActionRequest:(NSString*)actionId state:(NSString*)state {
     if (![self ensureHttpsUrlPopulated:NO]) {
         return nil;
     }
     
-    NSString* escapedId = [actionId stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]];
+    NSMutableCharacterSet* allowed = [[NSCharacterSet URLQueryAllowedCharacterSet] mutableCopy];
+    [allowed removeCharactersInString:@"&=+?#"];
+    NSString* escapedId = [actionId stringByAddingPercentEncodingWithAllowedCharacters:allowed];
     NSString* urlString = [NSString stringWithFormat:@"%@/gamelink/action?uniqueid=%@&id=%@", _baseHTTPSURL, _uniqueId, escapedId];
+    if (state != nil) {
+        urlString = [urlString stringByAppendingFormat:@"&state=%@", [state stringByAddingPercentEncodingWithAllowedCharacters:allowed]];
+    }
     return [self createRequestFromString:urlString timeout:NORMAL_TIMEOUT_SEC];
 }
 

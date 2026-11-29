@@ -36,6 +36,8 @@ typedef NS_ENUM(NSInteger, GLMenuItem) {
     GLMenuItemCloseWindow,
     GLMenuItemQuitGame,
     GLMenuItemExitHome,  // tvOS: leave for the Home screen, like the TV button
+    GLMenuItemMouse,     // turn mouse mode on or off
+    GLMenuItemKeyboard,  // show the system keyboard (not on the Mac)
     GLMenuItemDisconnect,
     GLMenuItemConfirm,  // the destructive choice of a confirmation
     GLMenuItemBack,     // "Cancel" in a confirmation
@@ -337,6 +339,31 @@ typedef NS_ENUM(NSInteger, GLMenuItem) {
 
 - (BOOL)launchCoverShown {
     return _coverView != nil;
+}
+
+@synthesize mouseModeOn = _mouseModeOn;
+
+- (BOOL)hostSupportsMouseMode {
+    return [_caps allows:GLHostActionPointer];
+}
+
+- (void)setMouseModeOn:(BOOL)mouseModeOn {
+    if (_mouseModeOn != mouseModeOn) {
+        _mouseModeOn = mouseModeOn;
+        [self render];
+    }
+}
+
+- (void)sendMouseMode:(BOOL)on {
+    [_client runAction:GLHostActionPointer state:(on ? @"on" : @"off") completion:^(GLHostActionResult* result, NSString* error) {
+        if (error != nil) {
+            [self showBanner:[NSString stringWithFormat:@"Mouse mode: %@", error] error:YES sticky:NO];
+        }
+    }];
+}
+
+- (void)showHint:(NSString*)text {
+    [self showBanner:text error:NO sticky:NO];
 }
 
 - (void)streamStarted {
@@ -821,6 +848,16 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
             [_delegate streamMenuRequestsDisconnect];
             break;
 
+        case GLMenuItemMouse:
+            [self close];
+            [_delegate streamMenuToggleMouseMode];
+            break;
+
+        case GLMenuItemKeyboard:
+            [self close];
+            [_delegate streamMenuShowKeyboard];
+            break;
+
         case GLMenuItemFocusSteam: {
             [self run:GLHostActionFocusSteam busyMessage:@"Bringing back Big Picture…" then:^(GLHostActionResult* result) {
                 // Done: get out of the way so Big Picture is visible.
@@ -982,8 +1019,12 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
     [_client fetchCapabilities:^(GLHostCapabilities* caps, NSString* error) {
         self->_loadingCaps = NO;
         if (caps != nil) {
+            BOOL mouseBefore = self.hostSupportsMouseMode;
             self->_caps = caps;
             self->_capsError = nil;
+            if (self.hostSupportsMouseMode != mouseBefore) {
+                [self->_delegate streamMenuCapabilitiesChanged];
+            }
         }
         else if (self->_caps == nil) {
             self->_capsError = error;
@@ -1166,6 +1207,14 @@ static BOOL GLGameWindowInFront(GLHostStatus* status) {
     } else if ([_caps allows:GLHostActionCloseWindow] && foreignWindow) {
         add(GLMenuItemCloseWindow, @"Close Window", _status.foreground, YES, YES);
     }
+    // Mouse and keyboard: only when asked for, so no cursor shows otherwise.
+    if (self.hostSupportsMouseMode) {
+        add(GLMenuItemMouse, _mouseModeOn ? @"Turn Off Mouse Mode" : @"Mouse Mode",
+            _mouseModeOn ? @"Hide the cursor" : @"Show a cursor and control it", NO, YES);
+    }
+#if !TARGET_OS_MACCATALYST
+    add(GLMenuItemKeyboard, @"Keyboard", @"Type on the host", NO, NO);
+#endif
 #if TARGET_OS_TV
     add(GLMenuItemExitHome, @"Exit to Home Screen", _status.gameRunning ? @"The game keeps running" : nil, NO, NO);
 #endif

@@ -22,6 +22,7 @@ extern NSString* const GLHostActionCloseWindow;
 extern NSString* const GLHostActionSteamLibrary; // permission for /gamelink/steam/library and /art
 extern NSString* const GLHostActionSteamLaunch;  // permission for /gamelink/steam/launch
 extern NSString* const GLHostActionTakeOver;     // ends every stream, so this device streams alone
+extern NSString* const GLHostActionPointer;      // mouse mode: state=on shows the cursor and takes this device's mouse
 
 @class GLHostAnswer;
 

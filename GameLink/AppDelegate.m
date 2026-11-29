@@ -125,13 +125,15 @@ static NSString* DB_NAME = @"GameLink_iOS.sqlite";
                                                   input:@"m" modifierFlags:modifiers propertyList:nil];
     UIKeyCommand* disconnect = [UIKeyCommand commandWithTitle:@"Disconnect" image:nil action:NSSelectorFromString(@"disconnectStream:")
                                                         input:@"q" modifierFlags:modifiers propertyList:nil];
-    for (UIKeyCommand* command in @[ menu, disconnect ]) {
+    UIKeyCommand* mouse = [UIKeyCommand commandWithTitle:@"Mouse Mode" image:nil action:NSSelectorFromString(@"toggleMouseMode:")
+                                                   input:@"z" modifierFlags:modifiers propertyList:nil];
+    for (UIKeyCommand* command in @[ menu, mouse, disconnect ]) {
         if (@available(iOS 15.0, *)) {
             command.wantsPriorityOverSystemBehavior = YES;
         }
     }
     [builder insertSiblingMenu:[UIMenu menuWithTitle:@"Stream" image:nil identifier:@"com.kgiann.GameLink.stream"
-                                             options:0 children:@[ menu, disconnect ]]
+                                             options:0 children:@[ menu, mouse, disconnect ]]
                 afterMenuForIdentifier:UIMenuView];
 }
 #endif

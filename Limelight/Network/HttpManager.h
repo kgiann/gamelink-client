@@ -32,6 +32,8 @@
 // GameLink host actions API (paired HTTPS server, client certificate)
 - (NSURLRequest*) newGameLinkStatusRequest;
 - (NSURLRequest*) newGameLinkActionRequest:(NSString*)actionId;
+// An action with a state argument (&state=..., e.g. pointer on/off).
+- (NSURLRequest*) newGameLinkActionRequest:(NSString*)actionId state:(NSString*)state;
 - (NSURLRequest*) newGameLinkSteamLaunchRequest:(NSInteger)steamAppId replace:(BOOL)replace;
 - (NSURLRequest*) newGameLinkSteamOpenRequest:(NSInteger)steamAppId;
 - (NSURLRequest*) newGameLinkPadsRequest:(NSString*)padsValue;

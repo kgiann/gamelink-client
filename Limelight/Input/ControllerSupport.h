@@ -60,6 +60,9 @@
 
 +(int) getConnectedGamepadMask:(StreamConfiguration*)streamConfig;
 
+// A hardware keyboard or a mouse/trackpad is connected (GCKeyboard / GCMouse).
++(BOOL) hasKeyboardOrMouse;
+
 -(NSUInteger) getConnectedGamepadCount;
 
 // Seconds Select must be held on its own to open the menu (selectHoldCompleted).
@@ -81,5 +84,20 @@
 // player 1, the remote's pad is reported as soon as the stream is up, so Steam
 // has found it by the time the remote is first used.
 @property (nonatomic) BOOL remoteEnabled;
+
+// GameLink mouse mode with a controller (GLMouseMode controllerDrivesCursor):
+// controllers stop going to the host as pads (it sees them let go); the left
+// stick or d-pad moves the host's cursor, the right stick scrolls, the button
+// labelled A clicks and B right-clicks. Holding Select still opens the menu.
+// Buttons held when it changes stay hidden until released. Main thread only.
+@property (nonatomic) BOOL controllerDrivesCursor;
+
+// Pads that count for mouse mode: connected controllers, plus the on-screen
+// controls while they are player 1, plus the Siri Remote when it is a pad.
+-(NSUInteger) padCountForMouseMode;
+
+// Mouse mode went off: let go of every mouse button the host may think is
+// held (pressed through a real mouse or a controller).
+-(void) releaseMouseButtons;
 
 @end

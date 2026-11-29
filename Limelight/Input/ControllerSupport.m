@@ -13,6 +13,7 @@
 #import "GLHostActionsClient.h"
 #import "SelectHoldTracker.h"
 #import "RemoteNavTracker.h"
+#import "GLMouseMode.h"
 
 #import "OnScreenControls.h"
 
@@ -74,6 +75,15 @@ static const double MOUSE_SPEED_DIVISOR = 1.25;
 #define EMULATING_SELECT     0x1
 #define EMULATING_SPECIAL    0x2
     
+    // Mouse mode with a controller: the cursor timer, the click buttons the
+    // host was last sent, and motion left over below a whole pixel.
+    NSTimer* _cursorTimer;
+    CFTimeInterval _cursorTimerLast;
+    int _cursorButtons;
+    double _cursorRemainderX;
+    double _cursorRemainderY;
+    double _cursorRemainderScroll;
+
     bool _oscEnabled;
     char _controllerNumbers;
     bool _multiController;
@@ -787,6 +797,163 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
     }
 }
 
+#pragma mark - Mouse mode (GameLink)
+
+-(NSUInteger) padCountForMouseMode
+{
+    return _controllers.count + ([self oscOwnsPad] || _remoteEnabled ? 1 : 0);
+}
+
+// Everything a controller holds now, merged inputs included, as sent to the host.
+-(int) heldFlagsFor:(Controller*)controller
+{
+    int held = controller.lastButtonFlags;
+    if (controller.mergedWithController) {
+        held |= [self mergedButtonFlagsFor:controller];
+    }
+    return held;
+}
+
+-(NSArray<Controller*>*) cursorControllers
+{
+    NSMutableArray* all = [NSMutableArray arrayWithArray:_controllers.allValues];
+    if (_oscController != nil && _oscController.mergedWithController == nil) {
+        [all addObject:_oscController];
+    }
+    return all;
+}
+
+-(void) setControllerDrivesCursor:(BOOL)on
+{
+    [_controllerStreamLock lock];
+    if (_controllerDrivesCursor == on) {
+        [_controllerStreamLock unlock];
+        return;
+    }
+    _controllerDrivesCursor = on;
+    Log(LOG_I, @"Mouse mode: controllers %@ the cursor", on ? @"drive" : @"no longer drive");
+
+    for (Controller* controller in [self cursorControllers]) {
+        @synchronized(controller) {
+            // What is held now (the A that chose Mouse in the menu) neither
+            // clicks nor reaches the host as a pad button until released.
+            controller.suppressedButtonFlags = [self heldFlagsFor:controller];
+            controller.cursorButtonFlags = 0;
+            if (on && controller.reportedArrival && (controller != _oscController || _remoteOwnsPad || [self oscOwnsPad])) {
+                // The host sees the pad let go of everything.
+                LiSendMultiControllerEvent([self hostIndexForController:controller], [self getActiveGamepadMask],
+                                           0, 0, 0, 0, 0, 0, 0);
+            }
+        }
+    }
+    if (!on) {
+        [self releaseCursorButtonsLocked];
+    }
+    [_controllerStreamLock unlock];
+
+    [_cursorTimer invalidate];
+    _cursorTimer = nil;
+    if (on) {
+        _cursorRemainderX = _cursorRemainderY = _cursorRemainderScroll = 0;
+        _cursorTimerLast = CACurrentMediaTime();
+        _cursorTimer = [NSTimer timerWithTimeInterval:1.0 / 120 target:self selector:@selector(cursorTimerFired:) userInfo:nil repeats:YES];
+        [[NSRunLoop mainRunLoop] addTimer:_cursorTimer forMode:NSRunLoopCommonModes];
+    }
+}
+
+-(void) releaseCursorButtonsLocked
+{
+    if (_cursorButtons & (1 << BUTTON_LEFT)) {
+        LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, BUTTON_LEFT);
+    }
+    if (_cursorButtons & (1 << BUTTON_RIGHT)) {
+        LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, BUTTON_RIGHT);
+    }
+    _cursorButtons = 0;
+}
+
+-(void) releaseMouseButtons
+{
+    [_controllerStreamLock lock];
+    [self releaseCursorButtonsLocked];
+    [_controllerStreamLock unlock];
+    for (int button = BUTTON_LEFT; button <= BUTTON_X2; button++) {
+        LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, button);
+    }
+}
+
+// Called with _controllerStreamLock held and the controller locked.
+-(void) updateCursorButtonsLocked:(Controller*)controller
+{
+    int flags = [self heldFlagsFor:controller];
+    if (controller.suppressedButtonFlags) {
+        controller.suppressedButtonFlags &= flags;
+        flags &= ~controller.suppressedButtonFlags;
+    }
+    int leftFlag = controller.labelAFlag ?: A_FLAG;
+    int rightFlag = controller.labelBFlag ?: B_FLAG;
+    controller.cursorButtonFlags = ((flags & leftFlag) ? (1 << BUTTON_LEFT) : 0) |
+                                   ((flags & rightFlag) ? (1 << BUTTON_RIGHT) : 0);
+
+    int buttons = 0;
+    for (Controller* other in [self cursorControllers]) {
+        buttons |= other.cursorButtonFlags;
+    }
+    int changed = buttons ^ _cursorButtons;
+    for (int button = BUTTON_LEFT; button <= BUTTON_RIGHT; button++) {
+        if (changed & (1 << button)) {
+            LiSendMouseButtonEvent((buttons & (1 << button)) ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, button);
+        }
+    }
+    _cursorButtons = buttons;
+}
+
+-(void) cursorTimerFired:(NSTimer*)timer
+{
+    CFTimeInterval now = CACurrentMediaTime();
+    double dt = MIN(now - _cursorTimerLast, 0.05);
+    _cursorTimerLast = now;
+    if (_inputCaptured) {
+        return;
+    }
+
+    double dx = 0, dy = 0, scroll = 0;
+    for (Controller* controller in [self cursorControllers]) {
+        @synchronized(controller) {
+            int16_t lx = controller.lastLeftStickX, ly = controller.lastLeftStickY;
+            int flags = [self heldFlagsFor:controller];
+            if (controller.mergedWithController) {
+                lx = MAX_MAGNITUDE(lx, controller.mergedWithController.lastLeftStickX);
+                ly = MAX_MAGNITUDE(ly, controller.mergedWithController.lastLeftStickY);
+            }
+            // The d-pad (and the Siri Remote's) moves at three quarters speed.
+            const int16_t dpad = 24575;
+            if (flags & LEFT_FLAG) lx = -dpad;
+            if (flags & RIGHT_FLAG) lx = dpad;
+            if (flags & UP_FLAG) ly = dpad;
+            if (flags & DOWN_FLAG) ly = -dpad;
+            GLStickCursorStep(lx, ly, dt, &dx, &dy);
+            GLStickScrollStep(controller.lastRightStickY, dt, &scroll);
+        }
+    }
+
+    _cursorRemainderX += dx;
+    _cursorRemainderY += dy;
+    short moveX = (short)_cursorRemainderX;
+    short moveY = (short)_cursorRemainderY;
+    if (moveX != 0 || moveY != 0) {
+        LiSendMouseMoveEvent(moveX, moveY);
+        _cursorRemainderX -= moveX;
+        _cursorRemainderY -= moveY;
+    }
+    _cursorRemainderScroll += scroll;
+    short scrollAmount = (short)_cursorRemainderScroll;
+    if (scrollAmount != 0) {
+        LiSendHighResScrollEvent(scrollAmount);
+        _cursorRemainderScroll -= scrollAmount;
+    }
+}
+
 -(void) updateFinished:(Controller*)controller
 {
     BOOL exitRequested = NO;
@@ -804,6 +971,10 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
             menuButtons = flags & ~controller.menuButtonFlags;
             controller.menuButtonFlags = flags;
         }
+        else if (_controllerDrivesCursor) {
+            // Mouse mode: buttons click, sticks move the cursor (cursorTimerFired)
+            [self updateCursorButtonsLocked:controller];
+        }
         // Handle Start+Select+L1+R1 gamepad quit combo
         else if (controller.lastButtonFlags == (PLAY_FLAG | BACK_FLAG | LB_FLAG | RB_FLAG)) {
             controller.lastButtonFlags = 0;
@@ -811,7 +982,7 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
         }
         
         // Only send controller events if we successfully reported controller arrival
-        if ([self reportControllerArrival:controller] && !_inputCaptured) {
+        if ([self reportControllerArrival:controller] && !_inputCaptured && !_controllerDrivesCursor) {
             uint32_t buttonFlags = controller.lastButtonFlags;
             uint8_t leftTrigger = controller.lastLeftTrigger;
             uint8_t rightTrigger = controller.lastRightTrigger;
@@ -1446,8 +1617,9 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
 
 -(void) registerMouseCallbacks:(GCMouse*) mouse API_AVAILABLE(ios(14.0)) {
     mouse.mouseInput.mouseMovedHandler = ^(GCMouseInput * _Nonnull mouse, float deltaX, float deltaY) {
-        if (self->_inputCaptured) {
-            // The stream menu is open
+        if (self->_inputCaptured || !GLMouseForwardingEnabled() || !GLRelativeMouseEnabled()) {
+            // The stream menu is open, mouse mode is off, or the pointer is
+            // not captured (StreamView sends its position instead)
             return;
         }
         self->accumulatedDeltaX += deltaX / MOUSE_SPEED_DIVISOR;
@@ -1465,17 +1637,17 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
     };
     
     mouse.mouseInput.leftButton.pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
-        if (!(pressed && self->_inputCaptured)) {
+        if (!(pressed && self->_inputCaptured) && GLMouseForwardingEnabled() && GLRelativeMouseEnabled()) {
             LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_LEFT);
         }
     };
     mouse.mouseInput.middleButton.pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
-        if (!(pressed && self->_inputCaptured)) {
+        if (!(pressed && self->_inputCaptured) && GLMouseForwardingEnabled() && GLRelativeMouseEnabled()) {
             LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_MIDDLE);
         }
     };
     mouse.mouseInput.rightButton.pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
-        if (!(pressed && self->_inputCaptured)) {
+        if (!(pressed && self->_inputCaptured) && GLMouseForwardingEnabled() && GLRelativeMouseEnabled()) {
             LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_RIGHT);
         }
     };
@@ -1483,14 +1655,14 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
     if (mouse.mouseInput.auxiliaryButtons != nil) {
         if (mouse.mouseInput.auxiliaryButtons.count >= 1) {
             mouse.mouseInput.auxiliaryButtons[0].pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
-                if (!(pressed && self->_inputCaptured)) {
+                if (!(pressed && self->_inputCaptured) && GLMouseForwardingEnabled() && GLRelativeMouseEnabled()) {
                     LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_X1);
                 }
             };
         }
         if (mouse.mouseInput.auxiliaryButtons.count >= 2) {
             mouse.mouseInput.auxiliaryButtons[1].pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
-                if (!(pressed && self->_inputCaptured)) {
+                if (!(pressed && self->_inputCaptured) && GLMouseForwardingEnabled() && GLRelativeMouseEnabled()) {
                     LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_X2);
                 }
             };
@@ -1503,6 +1675,9 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
     // GCMouse for mice, so we will have to just use it and hope for the best.
 #if TARGET_OS_TV
     mouse.mouseInput.scroll.xAxis.valueChangedHandler = ^(GCControllerAxisInput * _Nonnull axis, float value) {
+        if (self->_inputCaptured || !GLMouseForwardingEnabled()) {
+            return;
+        }
         self->accumulatedScrollX += value;
         
         short truncatedScrollX = (short)self->accumulatedScrollX;
@@ -1515,6 +1690,9 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
         }
     };
     mouse.mouseInput.scroll.yAxis.valueChangedHandler = ^(GCControllerAxisInput * _Nonnull axis, float value) {
+        if (self->_inputCaptured || !GLMouseForwardingEnabled()) {
+            return;
+        }
         self->accumulatedScrollY += value;
         
         short truncatedScrollY = (short)self->accumulatedScrollY;
@@ -2022,6 +2200,12 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
 
 -(void) cleanup
 {
+    NSTimer* cursorTimer = _cursorTimer;
+    _cursorTimer = nil;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [cursorTimer invalidate];
+    });
+    
     [[NSNotificationCenter defaultCenter] removeObserver:_controllerConnectObserver];
     [[NSNotificationCenter defaultCenter] removeObserver:_controllerDisconnectObserver];
     [[NSNotificationCenter defaultCenter] removeObserver:_mouseConnectObserver];

@@ -70,8 +70,12 @@
 }
 
 - (void)runAction:(NSString*)action completion:(void (^)(GLHostActionResult*, NSString*))completion {
+    [self runAction:action state:nil completion:completion];
+}
+
+- (void)runAction:(NSString*)action state:(NSString*)state completion:(void (^)(GLHostActionResult*, NSString*))completion {
     [self perform:^NSURLRequest*(HttpManager* manager) {
-        return [manager newGameLinkActionRequest:action];
+        return [manager newGameLinkActionRequest:action state:state];
     } completion:^(GLHostAnswer* answer, NSString* error) {
         GLHostActionResult* result = error == nil ? [GLHostActionResult resultFromAnswer:answer] : nil;
         completion(result, error);

@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		0076F9237ABE1EDA17C933B7 /* SelectHoldTracker.m in Sources */ = {isa = PBXBuildFile; fileRef = 6BC7339C68EF5E4FE88CF9E4 /* SelectHoldTracker.m */; };
+		A1C0FFEE00000000000000A1 /* GLMouseMode.m in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000000A3 /* GLMouseMode.m */; };
 		DF5AE68F9AEA1D01F1EB80C3 /* RemoteNavInput.m in Sources */ = {isa = PBXBuildFile; fileRef = E90605AC841EEF08E0DF2F36 /* RemoteNavInput.m */; };
 		83FE8BB9CF42CE4EB428E3B0 /* RemoteNavTracker.m in Sources */ = {isa = PBXBuildFile; fileRef = 9BAB8EF5274584B25D09D0CC /* RemoteNavTracker.m */; };
 		F7BF8EB2A6FA9F52838260E6 /* GLStyle.m in Sources */ = {isa = PBXBuildFile; fileRef = F4CE4A7AD321E98D33239038 /* GLStyle.m */; };
@@ -33,6 +34,7 @@
 		194E1D0FA709E7826FE0CCE7 /* DataManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FBD349611A0089F6002D2A60 /* DataManager.m */; };
 		19AB19BA396BCE36D8BDAC01 /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FB290CF319B2C406004C83CF /* CoreGraphics.framework */; };
 		1FE73699709FE2D90730C2D5 /* SelectHoldTracker.m in Sources */ = {isa = PBXBuildFile; fileRef = 6BC7339C68EF5E4FE88CF9E4 /* SelectHoldTracker.m */; };
+		A1C0FFEE00000000000000A2 /* GLMouseMode.m in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000000A3 /* GLMouseMode.m */; };
 		70010B4238B7540CE541C939 /* RemoteNavInput.m in Sources */ = {isa = PBXBuildFile; fileRef = E90605AC841EEF08E0DF2F36 /* RemoteNavInput.m */; };
 		2BE3ECA9F0C47E44A7C5C874 /* RemoteNavTracker.m in Sources */ = {isa = PBXBuildFile; fileRef = 9BAB8EF5274584B25D09D0CC /* RemoteNavTracker.m */; };
 		208670A0D556E65CDF0A78A8 /* Limelight.xcdatamodeld in Sources */ = {isa = PBXBuildFile; fileRef = FB290D0519B2C406004C83CF /* Limelight.xcdatamodeld */; };
@@ -257,6 +259,8 @@
 		662DEE04CE2CB501798E6EF3 /* GLControllerRemapViewController.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLControllerRemapViewController.m; sourceTree = "<group>"; };
 		693B3A9A218638CD00982F7B /* Settings.bundle */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.plug-in"; path = Settings.bundle; sourceTree = "<group>"; };
 		6BC7339C68EF5E4FE88CF9E4 /* SelectHoldTracker.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = SelectHoldTracker.m; sourceTree = "<group>"; };
+		A1C0FFEE00000000000000A3 /* GLMouseMode.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLMouseMode.m; sourceTree = "<group>"; };
+		A1C0FFEE00000000000000A4 /* GLMouseMode.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLMouseMode.h; sourceTree = "<group>"; };
 		42E3214B72EE58FE4475DF72 /* RemoteNavInput.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = RemoteNavInput.h; sourceTree = "<group>"; };
 		E90605AC841EEF08E0DF2F36 /* RemoteNavInput.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = RemoteNavInput.m; sourceTree = "<group>"; };
 		279147E6A85FDA126140D333 /* RemoteNavTracker.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = RemoteNavTracker.h; sourceTree = "<group>"; };
@@ -706,6 +710,8 @@
 				7CB0834D57A0851A1F4E0348 /* GLControllerRegistry.m */,
 				6BC7339C68EF5E4FE88CF9E4 /* SelectHoldTracker.m */,
 				80A35D376DE580F2DD9AE0C6 /* SelectHoldTracker.h */,
+				A1C0FFEE00000000000000A3 /* GLMouseMode.m */,
+				A1C0FFEE00000000000000A4 /* GLMouseMode.h */,
 				E90605AC841EEF08E0DF2F36 /* RemoteNavInput.m */,
 				42E3214B72EE58FE4475DF72 /* RemoteNavInput.h */,
 				9BAB8EF5274584B25D09D0CC /* RemoteNavTracker.m */,
@@ -1050,6 +1056,7 @@
 				BA51A77E71324B3787565288 /* GLHostActionsClient.m in Sources */,
 				A07AB9BF13A3CF179F4FAFB5 /* GLHostActions.m in Sources */,
 				0076F9237ABE1EDA17C933B7 /* SelectHoldTracker.m in Sources */,
+				A1C0FFEE00000000000000A1 /* GLMouseMode.m in Sources */,
 				DF5AE68F9AEA1D01F1EB80C3 /* RemoteNavInput.m in Sources */,
 				83FE8BB9CF42CE4EB428E3B0 /* RemoteNavTracker.m in Sources */,
 				208670A0D556E65CDF0A78A8 /* Limelight.xcdatamodeld in Sources */,
@@ -1116,6 +1123,7 @@
 				BCE88D1F20A9BC53D8B9ED47 /* GLHostActionsClient.m in Sources */,
 				1004F9EB503FABE768529056 /* GLHostActions.m in Sources */,
 				1FE73699709FE2D90730C2D5 /* SelectHoldTracker.m in Sources */,
+				A1C0FFEE00000000000000A2 /* GLMouseMode.m in Sources */,
 				70010B4238B7540CE541C939 /* RemoteNavInput.m in Sources */,
 				2BE3ECA9F0C47E44A7C5C874 /* RemoteNavTracker.m in Sources */,
 				9E87677FA2EFECF171697547 /* HapticContext.m in Sources */,

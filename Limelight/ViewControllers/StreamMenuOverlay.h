@@ -21,6 +21,12 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)streamMenuRequestsDisconnect;
 // The full-screen "Starting X" cover appeared or went away (launchCoverShown).
 - (void)streamMenuLaunchCoverChanged;
+// What the host offers is known or changed (hostSupportsMouseMode).
+- (void)streamMenuCapabilitiesChanged;
+// The Mouse Mode row: turn mouse mode on or off (GLMouseMode toggle).
+- (void)streamMenuToggleMouseMode;
+// The Keyboard row: show the system keyboard.
+- (void)streamMenuShowKeyboard;
 @end
 
 @protocol StreamMenuOverlay <NSObject>
@@ -41,6 +47,15 @@ NS_ASSUME_NONNULL_BEGIN
 
 // The stream is up: a good time to ask the host what it offers.
 - (void)streamStarted;
+
+// The host can show its cursor and take this device's mouse (pointer action).
+@property (nonatomic, readonly) BOOL hostSupportsMouseMode;
+// Mouse mode is on: the Mouse Mode row offers to turn it off.
+@property (nonatomic) BOOL mouseModeOn;
+// Tells the host to show its cursor and take the mouse, or to stop.
+- (void)sendMouseMode:(BOOL)on;
+// A short note over the stream that goes away by itself.
+- (void)showHint:(NSString*)text;
 
 // Select is being held: show the ring filling over holdTime, or hide it.
 - (void)showHoldProgress:(NSTimeInterval)holdTime;

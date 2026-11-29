@@ -5,6 +5,19 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
 
 ## [main]
 
+### Mouse mode and keyboard, only when asked for
+- Was: on the Mac the stream captured the pointer for the whole stream although the host ignored the mouse: the
+  cursor vanished and only ⌃⌥⇧M, ⌃⌥⇧Q or ⌘Tab got it back. There was no way to use a cursor on the host at all.
+- Now: no mouse input goes to the host and nothing is captured unless mouse mode is on (`GLMouseMode`,
+  `GLMouseForwardingEnabled`). The stream menu's Mouse Mode row (and ⌃⌥⇧Z, Stream > Mouse Mode on the Mac) turns it
+  on: the host shows its cursor (`/gamelink/action?id=pointer&state=on|off`), a mouse or trackpad drives it, and with a
+  controller the left stick or d-pad moves it, the right stick scrolls, A clicks and B right-clicks. On the Mac it is on
+  by itself while no controller is connected. A Keyboard row shows the system keyboard (iPhone, iPad, Apple TV). Only
+  offered when the host has the pointer action.
+- Checked: unit tests for the rules and stick speeds; iOS, Mac Catalyst and tvOS builds; on the Mac against g1
+  (host 5104d9b1): on by itself without a controller, menu row and Stream > Mouse Mode turn g1's cursor on and off,
+  the cursor follows the Mac pointer, typing reaches g1 (user). Not tried: iPhone, iPad, Apple TV.
+
 ### On-screen controls on iPhone
 - Was: with no controller, an iPhone still showed no on-screen controls: it reports a mouse with none attached
   (a "CoreDevice touchscreenGesture" mouse from its developer connection to a Mac) and Moonlight's Auto mode hides the controls when a mouse is present.

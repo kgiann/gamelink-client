@@ -64,6 +64,7 @@ typedef struct {
 @property (nonatomic)                   BOOL selectDown;            // physical Select state
 @property (nonatomic)                   int suppressedButtonFlags;  // held when the menu closed; kept from the host until released
 @property (nonatomic)                   int menuButtonFlags;        // last state the menu saw (buttons + stick directions)
+@property (nonatomic)                   int cursorButtonFlags;      // mouse mode: BUTTON_LEFT/RIGHT bits this controller holds
 @property (nonatomic)                   int menuStickFlags;         // left stick as d-pad, with hysteresis
 
 @end
