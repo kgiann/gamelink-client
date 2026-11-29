@@ -7,10 +7,10 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
 
 ### On-screen controls on iPhone
 - Was: with no controller, an iPhone still showed no on-screen controls: it reports a mouse with none attached
-  (probably iPhone Mirroring) and Moonlight's Auto mode hides the controls when a mouse is present.
+  (a "CoreDevice touchscreenGesture" mouse from its developer connection to a Mac) and Moonlight's Auto mode hides the controls when a mouse is present.
 - Now: on iPhone a mouse or keyboard no longer hides them (`ControllerSupport updateAutoOnScreenControlMode`, which
   now logs what it sees); iPad keeps the rule. The stream menu's title is the running game or the app's own name.
-- Checked: log from the user's iPhone 17 Pro ("controllers: none; keyboard 0, mouse 1"); builds.
+- Checked: log from the user's iPhone 17 Pro ("controllers: none; keyboard 0, mouse 1", then level 3 with the fix); builds.
 
 ### Asks before joining another device's stream
 - Was: a second device connected straight into the stream another device was watching: the host gave it the same

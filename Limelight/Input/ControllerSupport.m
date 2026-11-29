@@ -1553,7 +1553,8 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
     // If we didn't find a gamepad present and we have a keyboard or mouse, turn
     // the on-screen controls off to get the overlays out of the way.
     // GameLink: not on iPhone, which reports a mouse with none attached (seen on an
-    // iPhone 17 Pro, likely from iPhone Mirroring); a phone is played by touch.
+    // iPhone 17 Pro: "CoreDevice touchscreenGesture", from its developer
+    // connection to a Mac); a phone is played by touch.
     if (level == OnScreenControlsLevelFull && [ControllerSupport hasKeyboardOrMouse] &&
         UIDevice.currentDevice.userInterfaceIdiom != UIUserInterfaceIdiomPhone) {
         level = OnScreenControlsLevelOff;
