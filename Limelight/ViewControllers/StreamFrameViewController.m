@@ -625,19 +625,30 @@ static const int kGLErrorTakenOver = (int)0x80474C01;
         // UDP packet and can be lost): if another device streams now, it took
         // over. Otherwise report the disconnect as usual.
         GLHostActionsClient* client = [[GLHostActionsClient alloc] initWithStreamConfig:self.streamConfig];
-        [client fetchStatus:^(GLHostStatus* status, NSString* error) {
-            if (status.clients.count > 0) {
-                Log(LOG_I, @"Disconnected while %@ streams: taken over", [status.clients componentsJoinedByString:@", "]);
-                [self streamTakenOver];
-            } else {
-                dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-                    [self reportTermination:errorCode];
-                });
-            }
-        }];
+        [self checkTakenOverWithClient:client attempt:0 errorCode:errorCode];
         return;
     }
     [self reportTermination:errorCode];
+}
+
+// The device taking over starts its stream a few seconds after ours ends
+// (3.4 s on g1), so ask the host once a second for a while.
+- (void)checkTakenOverWithClient:(GLHostActionsClient*)client attempt:(int)attempt errorCode:(int)errorCode {
+    static const int kTakenOverChecks = 8;
+    [client fetchStatus:^(GLHostStatus* status, NSString* error) {
+        if (status.clients.count > 0) {
+            Log(LOG_I, @"Disconnected while %@ streams: taken over", [status.clients componentsJoinedByString:@", "]);
+            [self streamTakenOver];
+        } else if (status != nil && attempt + 1 < kTakenOverChecks) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+                [self checkTakenOverWithClient:client attempt:attempt + 1 errorCode:errorCode];
+            });
+        } else {
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                [self reportTermination:errorCode];
+            });
+        }
+    }];
 }
 
 // Moonlight's handling of a stream that ended: an alert for errors (runs the
