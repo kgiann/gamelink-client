@@ -89,4 +89,13 @@ void GLStyleCellFocus(UITableViewCell* cell, BOOL focused);
 // A section header or footer view in GameLink's look.
 void GLStyleHeaderFooter(UIView* view, BOOL header);
 
+#if !TARGET_OS_TV
+// A pop-up menu button that shows the chosen action's title, for a settings row.
+UIButton* GLStyleMenuButton(NSString* accessibilityLabel, NSArray<UIAction*>* actions);
+// Lays out a settings row: `title` on the left, `value` on the right. The value
+// stays on one line at its full width and resizes with what it shows (a new
+// choice, a text size change); the title wraps instead.
+void GLStyleValueRow(UITableViewCell* cell, NSString* title, UIView* value);
+#endif
+
 NS_ASSUME_NONNULL_END

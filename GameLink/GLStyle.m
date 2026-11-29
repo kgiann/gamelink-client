@@ -477,3 +477,52 @@ void GLStyleHeaderFooter(UIView* view, BOOL header) {
     headerFooter.textLabel.textColor = header ? GLColorSecondaryText() : GLColorTertiaryText();
 #endif
 }
+
+#if !TARGET_OS_TV
+UIButton* GLStyleMenuButton(NSString* accessibilityLabel, NSArray<UIAction*>* actions) {
+    UIButton* popup = [UIButton buttonWithType:UIButtonTypeSystem];
+    UIButtonConfiguration* config = [UIButtonConfiguration plainButtonConfiguration];
+    config.baseForegroundColor = GLColorSecondaryText();
+    config.contentInsets = NSDirectionalEdgeInsetsMake(6, 8, 6, 0);
+    config.titleLineBreakMode = NSLineBreakByClipping;
+    popup.configuration = config;
+    popup.showsMenuAsPrimaryAction = YES;
+    popup.changesSelectionAsPrimaryAction = YES;
+    popup.accessibilityLabel = accessibilityLabel;
+    popup.menu = [UIMenu menuWithChildren:actions];
+    return popup;
+}
+
+void GLStyleValueRow(UITableViewCell* cell, NSString* title, UIView* value) {
+    // Laid out by constraints, not as the accessory view: an accessory keeps the
+    // frame it had when the row was made, so a longer choice wrapped ("1080" / "p").
+    cell.textLabel.text = nil;
+    UILabel* label = [[UILabel alloc] init];
+    label.text = title;
+    label.font = GLFontBody();
+    label.adjustsFontForContentSizeCategory = YES;
+    label.textColor = GLColorText();
+    label.numberOfLines = 0;
+    [label setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+    [label setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+    [value setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [value setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    label.translatesAutoresizingMaskIntoConstraints = NO;
+    value.translatesAutoresizingMaskIntoConstraints = NO;
+    [cell.contentView addSubview:label];
+    [cell.contentView addSubview:value];
+    UILayoutGuide* margins = cell.contentView.layoutMarginsGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [label.leadingAnchor constraintEqualToAnchor:margins.leadingAnchor],
+        [label.topAnchor constraintGreaterThanOrEqualToAnchor:margins.topAnchor],
+        [label.bottomAnchor constraintLessThanOrEqualToAnchor:margins.bottomAnchor],
+        [label.centerYAnchor constraintEqualToAnchor:cell.contentView.centerYAnchor],
+        [value.leadingAnchor constraintGreaterThanOrEqualToAnchor:label.trailingAnchor constant:12],
+        [value.trailingAnchor constraintEqualToAnchor:margins.trailingAnchor],
+        [value.topAnchor constraintGreaterThanOrEqualToAnchor:cell.contentView.topAnchor],
+        [value.bottomAnchor constraintLessThanOrEqualToAnchor:cell.contentView.bottomAnchor],
+        [value.centerYAnchor constraintEqualToAnchor:cell.contentView.centerYAnchor],
+        [cell.contentView.heightAnchor constraintGreaterThanOrEqualToConstant:44],
+    ]];
+}
+#endif

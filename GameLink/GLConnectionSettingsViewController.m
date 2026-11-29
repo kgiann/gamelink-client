@@ -493,14 +493,6 @@ static const int bitratePresets[] = {
     }
 
     // More than On/Off: a pop-up menu showing the value.
-    UIButton* popup = [UIButton buttonWithType:UIButtonTypeSystem];
-    UIButtonConfiguration* config = [UIButtonConfiguration plainButtonConfiguration];
-    config.baseForegroundColor = GLColorSecondaryText();
-    config.contentInsets = NSDirectionalEdgeInsetsMake(6, 8, 6, 0);
-    popup.configuration = config;
-    popup.showsMenuAsPrimaryAction = YES;
-    popup.changesSelectionAsPrimaryAction = YES;
-    popup.accessibilityLabel = row[@"title"];
     NSMutableArray* actions = [NSMutableArray array];
     for (NSUInteger i = 0; i < selector.numberOfSegments; i++) {
         UIAction* choice = [UIAction actionWithTitle:[selector titleForSegmentAtIndex:i] image:nil identifier:nil handler:^(UIAction* action) {
@@ -510,9 +502,7 @@ static const int bitratePresets[] = {
         choice.state = (NSInteger)i == selector.selectedSegmentIndex ? UIMenuElementStateOn : UIMenuElementStateOff;
         [actions addObject:choice];
     }
-    popup.menu = [UIMenu menuWithChildren:actions];
-    [popup sizeToFit];
-    cell.accessoryView = popup;
+    GLStyleValueRow(cell, row[@"title"], GLStyleMenuButton(row[@"title"], actions));
     return cell;
 }
 
