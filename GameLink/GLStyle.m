@@ -21,8 +21,13 @@ UIFont* GLStyleFont(UIFontTextStyle style, UIFontWeight weight) {
 #pragma mark - Text roles
 
 // tvOS sizes at 1080p: Title 2 57, Headline 38, Callout 31, Body 29, Caption 2 23,
-// Footnote 23. iOS: 22, 17, 16, 17, 11, 13.
+// Footnote 23. iOS: Large Title 34, Title 3 20, Headline 17, Body 17, Caption 2 11,
+// Footnote 13 (the Mac shows them at 77%).
+#if TARGET_OS_TV
 UIFont* GLFontHero(void)      { return GLStyleFont(UIFontTextStyleTitle2, UIFontWeightBold); }
+#else
+UIFont* GLFontHero(void)      { return GLStyleFont(UIFontTextStyleLargeTitle, UIFontWeightBold); }
+#endif
 UIFont* GLFontTitle(void)     { return GLStyleFont(GLStyleIsTV() ? UIFontTextStyleHeadline : UIFontTextStyleTitle3, UIFontWeightBold); }
 UIFont* GLFontButton(void)    { return GLStyleFont(GLStyleIsTV() ? UIFontTextStyleCallout : UIFontTextStyleHeadline, UIFontWeightSemibold); }
 UIFont* GLFontRowTitle(void)  { return GLStyleFont(GLStyleIsTV() ? UIFontTextStyleCallout : UIFontTextStyleBody, UIFontWeightSemibold); }
@@ -63,8 +68,20 @@ static void GLApplyLitShadow(CALayer* layer, BOOL lit) {
 
 #pragma mark - GLButton
 
+// A pointer over a control (iPad trackpad, Mac): a lighter fill than at rest.
+static UIColor* GLColorHover(void) { return [UIColor colorWithWhite:1 alpha:0.2]; }
+
+// Hover on iPad and Mac: calls back with YES/NO as the pointer enters and leaves.
+static void GLAddHover(UIView* view, SEL action) {
+#if !TARGET_OS_TV
+    UIHoverGestureRecognizer* hover = [[UIHoverGestureRecognizer alloc] initWithTarget:view action:action];
+    [view addGestureRecognizer:hover];
+#endif
+}
+
 @implementation GLButton {
     BOOL _circle;
+    BOOL _hovered;
 }
 
 + (instancetype)pillWithTitle:(NSString*)title symbol:(NSString*)symbol {
@@ -91,12 +108,23 @@ static void GLApplyLitShadow(CALayer* layer, BOOL lit) {
         [self setImage:[[UIImage systemImageNamed:symbol withConfiguration:config] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate] forState:UIControlStateNormal];
     }
     CGFloat height = GLMetricButtonHeight();
-    [self.heightAnchor constraintEqualToConstant:height].active = YES;
+    if (GLStyleIsTV()) {
+        [self.heightAnchor constraintEqualToConstant:height].active = YES;
+    } else {
+        // Grows with Dynamic Type; never below the touch target.
+        [self.heightAnchor constraintGreaterThanOrEqualToConstant:height].active = YES;
+    }
+    CGFloat vertical = GLStyleIsTV() ? 0 : 10;
     if (circle) {
-        [self.widthAnchor constraintEqualToConstant:height].active = YES;
+        if (GLStyleIsTV()) {
+            [self.widthAnchor constraintEqualToConstant:height].active = YES;
+        } else {
+            [self.widthAnchor constraintEqualToAnchor:self.heightAnchor].active = YES;
+            self.contentEdgeInsets = UIEdgeInsetsMake(vertical, vertical, vertical, vertical);
+        }
     } else {
         CGFloat side = GLStyleIsTV() ? 48 : 22;
-        self.contentEdgeInsets = UIEdgeInsetsMake(0, side, 0, side);
+        self.contentEdgeInsets = UIEdgeInsetsMake(vertical, side, vertical, side);
         if (symbol != nil) {
             CGFloat gap = GLStyleIsTV() ? 14 : 8;
             self.imageEdgeInsets = UIEdgeInsetsMake(0, -gap / 2, 0, gap / 2);
@@ -104,8 +132,16 @@ static void GLApplyLitShadow(CALayer* layer, BOOL lit) {
         }
         [self.widthAnchor constraintGreaterThanOrEqualToConstant:(GLStyleIsTV() ? 260 : 120)].active = YES;
     }
+    GLAddHover(self, @selector(hoverChanged:));
     [self refreshAppearance];
 }
+
+#if !TARGET_OS_TV
+- (void)hoverChanged:(UIHoverGestureRecognizer*)hover {
+    _hovered = hover.state == UIGestureRecognizerStateBegan || hover.state == UIGestureRecognizerStateChanged;
+    [self refreshColors];
+}
+#endif
 
 - (void)setPillTitle:(NSString*)title {
     [self setTitle:title forState:UIControlStateNormal];
@@ -147,7 +183,7 @@ static void GLApplyLitShadow(CALayer* layer, BOOL lit) {
 
 - (void)refreshColors {
     BOOL lit = self.enabled && (self.isFocused || self.isHighlighted);
-    self.backgroundColor = lit ? GLColorLit() : GLColorFill();
+    self.backgroundColor = lit ? GLColorLit() : (_hovered && self.enabled ? GLColorHover() : GLColorFill());
     UIColor* content = lit ? GLColorLitText() : GLColorText();
     for (NSNumber* state in @[ @(UIControlStateNormal), @(UIControlStateHighlighted), @(UIControlStateFocused) ]) {
         [self setTitleColor:content forState:state.unsignedIntegerValue];
@@ -170,6 +206,7 @@ static void GLApplyLitShadow(CALayer* layer, BOOL lit) {
     UILabel* _titleText;
     UILabel* _detailText;
     UIStackView* _labels;
+    BOOL _hovered;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -209,10 +246,18 @@ static void GLApplyLitShadow(CALayer* layer, BOOL lit) {
             [content.topAnchor constraintGreaterThanOrEqualToAnchor:self.topAnchor constant:vertical],
             [self.heightAnchor constraintGreaterThanOrEqualToConstant:GLMetricRowHeight()],
         ]];
+        GLAddHover(self, @selector(hoverChanged:));
         [self refreshAppearance];
     }
     return self;
 }
+
+#if !TARGET_OS_TV
+- (void)hoverChanged:(UIHoverGestureRecognizer*)hover {
+    _hovered = hover.state == UIGestureRecognizerStateBegan || hover.state == UIGestureRecognizerStateChanged;
+    [self refreshAppearance];
+}
+#endif
 
 - (void)setTitle:(NSString*)title detail:(NSString*)detail {
     _titleText.text = title;
@@ -263,7 +308,7 @@ static void GLApplyLitShadow(CALayer* layer, BOOL lit) {
 
 - (void)refreshAppearance {
     BOOL lit = self.enabled && (self.selectedRow || self.isFocused || self.isHighlighted);
-    self.backgroundColor = lit ? GLColorLit() : GLColorFill();
+    self.backgroundColor = lit ? GLColorLit() : (_hovered && self.enabled ? GLColorHover() : GLColorFill());
     if (self.destructive) {
         _titleText.textColor = lit ? GLColorDestructiveLit() : GLColorDestructive();
     } else {
@@ -357,6 +402,15 @@ static void GLApplyLitShadow(CALayer* layer, BOOL lit) {
 void GLStyleTableView(UITableView* tableView) {
     tableView.backgroundColor = UIColor.clearColor;
     tableView.backgroundView = nil;
+#if !TARGET_OS_TV
+    // Lists keep a readable width on iPad and in wide Mac windows: wider margins
+    // (the inset-grouped rows follow them) instead of rows across the screen.
+    CGFloat side = MAX(GLMetricGutter(), (tableView.bounds.size.width - 720) / 2);
+    NSDirectionalEdgeInsets margins = tableView.directionalLayoutMargins;
+    if (fabs(margins.leading - side) > 0.5 || fabs(margins.trailing - side) > 0.5) {
+        tableView.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(margins.top, side, margins.bottom, side);
+    }
+#endif
 }
 
 static char GLRestColorsKey;
@@ -390,6 +444,15 @@ void GLStyleCell(UITableViewCell* cell) {
     // A configured row starts from its own colours.
     objc_setAssociatedObject(cell, &GLRestColorsKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     GLStyleCellFocus(cell, cell.isFocused);
+#else
+    // Rows are GameLink's translucent fill over the blurred backdrop; a pressed
+    // or selected row lightens.
+    cell.backgroundColor = GLColorFill();
+    if (![cell.selectedBackgroundView.backgroundColor isEqual:GLColorHover()]) {
+        UIView* selected = [[UIView alloc] init];
+        selected.backgroundColor = GLColorHover();
+        cell.selectedBackgroundView = selected;
+    }
 #endif
 }
 
@@ -409,6 +472,8 @@ void GLStyleHeaderFooter(UIView* view, BOOL header) {
     UITableViewHeaderFooterView* headerFooter = (UITableViewHeaderFooterView*)view;
 #if TARGET_OS_TV
     headerFooter.textLabel.font = header ? GLFontEyebrow() : GLFontRowDetail();
+    headerFooter.textLabel.textColor = header ? GLColorSecondaryText() : GLColorTertiaryText();
+#else
     headerFooter.textLabel.textColor = header ? GLColorSecondaryText() : GLColorTertiaryText();
 #endif
 }

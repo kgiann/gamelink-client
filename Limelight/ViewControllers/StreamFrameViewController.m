@@ -66,7 +66,18 @@
     
 #if !TARGET_OS_TV
     UIScreenEdgePanGestureRecognizer *_exitSwipeRecognizer;
+    UIButton *_cancelButton;     // while connecting (touch and pointer)
 #endif
+}
+
+// Back on tvOS, Cancel or Escape on iPhone, iPad and Mac, while connecting.
+- (void)cancelConnecting {
+    Log(LOG_I, @"Back pressed while connecting -- cancelling");
+    if (!_streamStarted) {
+        [_streamMan rememberKeyForReconnect];
+    }
+    [[NSNotificationCenter defaultCenter] postNotificationName:@"GameLinkStreamCancelled" object:self];
+    [self returnToMainFrame];
 }
 
 #if TARGET_OS_TV
@@ -84,14 +95,6 @@
         // on: an unhandled Menu press makes tvOS leave the stream.)
         [_remoteNav menuTapped];
     }
-}
-- (void)cancelConnecting {
-    Log(LOG_I, @"Back pressed while connecting -- cancelling");
-    if (!_streamStarted) {
-        [_streamMan rememberKeyForReconnect];
-    }
-    [[NSNotificationCenter defaultCenter] postNotificationName:@"GameLinkStreamCancelled" object:self];
-    [self returnToMainFrame];
 }
 
 // Controllers drive UIKit (B = Back) while connecting, under the launch cover
@@ -300,13 +303,10 @@
     else {
         [_tipLabel setText:@"Press Back to cancel. In the stream, press Play/Pause to disconnect."];
     }
+#elif TARGET_OS_MACCATALYST
+    [_tipLabel setText:@"In the stream, press Control-Option-Shift-M or hold Select for the menu."];
 #else
-    if (_menuOverlay != nil) {
-        [_tipLabel setText:@"Tip: Hold Select or swipe from the left edge for the menu"];
-    }
-    else {
-        [_tipLabel setText:@"Tip: Swipe from the left edge to disconnect from your PC"];
-    }
+    [_tipLabel setText:@"In the stream, swipe from the left edge or hold Select for the menu."];
 #endif
     
     _tipLabel.font = GLFontRowDetail();
@@ -373,9 +373,19 @@
     [self.view addSubview:_connectingView];
     [self.view addSubview:_tipLabel];
     UILayoutGuide* safe = self.view.safeAreaLayoutGuide;
+#if !TARGET_OS_TV
+    _cancelButton = [GLButton pillWithTitle:@"Cancel" symbol:nil];
+    [_cancelButton addTarget:self action:@selector(cancelConnecting) forControlEvents:UIControlEventPrimaryActionTriggered];
+    [self.view addSubview:_cancelButton];
+    [NSLayoutConstraint activateConstraints:@[
+        [_cancelButton.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+        [_cancelButton.topAnchor constraintEqualToAnchor:_connectingView.bottomAnchor constant:24],
+    ]];
+#endif
     [NSLayoutConstraint activateConstraints:@[
         [_connectingView.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
-        [_connectingView.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor],
+        // iPhone, iPad, Mac: the stack and the Cancel button under it are centred together.
+        [_connectingView.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor constant:(GLStyleIsTV() ? 0 : -(GLMetricButtonHeight() + 24) / 2)],
         [_connectingView.widthAnchor constraintLessThanOrEqualToAnchor:safe.widthAnchor],
         [_tipLabel.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
         [_tipLabel.widthAnchor constraintLessThanOrEqualToAnchor:safe.widthAnchor],
@@ -568,6 +578,9 @@
             view.hidden = view != self->_spinner;
         }
         self->_tipLabel.hidden = YES;
+#if !TARGET_OS_TV
+        self->_cancelButton.hidden = YES;
+#endif
 #if TARGET_OS_TV
         [self updateControllerUserInteraction];
 #endif
@@ -908,6 +921,57 @@
     Log(LOG_I, @"Stream menu requested disconnect");
     [self returnToMainFrame];
 }
+
+#if !TARGET_OS_TV
+#pragma mark - Keyboard and menu bar (iPhone, iPad, Mac)
+
+// Stream > Show Stream Menu and Stream > Disconnect (AppDelegate's menu bar, also
+// keyboard shortcuts on iPhone and iPad). Escape cancels while connecting; once
+// streaming, Escape belongs to the game.
+- (void)showStreamMenu:(id)sender {
+    if (_streamStarted && !_menuOverlay.isOpen) {
+        [_menuOverlay open];
+    }
+}
+
+- (void)disconnectStream:(id)sender {
+    if (_streamStarted) {
+        [self returnToMainFrame];
+    } else {
+        [self cancelConnecting];
+    }
+}
+
+- (BOOL)canPerformAction:(SEL)action withSender:(id)sender {
+    if (action == @selector(showStreamMenu:)) {
+        return _menuOverlay != nil && _streamStarted && !_menuOverlay.isOpen;
+    }
+    if (action == @selector(disconnectStream:)) {
+        return YES;
+    }
+    return [super canPerformAction:action withSender:sender];
+}
+
+- (BOOL)canBecomeFirstResponder {
+    return YES;
+}
+
+- (NSArray<UIKeyCommand*>*)keyCommands {
+    if (_streamStarted) {
+        return @[];
+    }
+    return @[ [UIKeyCommand keyCommandWithInput:UIKeyInputEscape modifierFlags:0 action:@selector(cancelConnecting)],
+              [UIKeyCommand keyCommandWithInput:@"." modifierFlags:UIKeyModifierCommand action:@selector(cancelConnecting)] ];
+}
+
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    // iPhone: turn to landscape if the menus were in portrait.
+    if (@available(iOS 16.0, *)) {
+        [self.navigationController setNeedsUpdateOfSupportedInterfaceOrientations];
+    }
+}
+#endif
 
 - (void)userInteractionBegan {
     // Disable hiding home bar when user is interacting.

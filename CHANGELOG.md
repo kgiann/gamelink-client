@@ -5,6 +5,25 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
 
 ## [main]
 
+### iPhone, iPad and Mac screens in GameLink's look
+- Was: iPhone, iPad and Mac kept Moonlight's layout: the undimmed art with system-blue text buttons and a gear in
+  the corner, pairing in an alert, Settings as a fixed-width page of segmented controls (cut off on iPhone in
+  landscape), landscape only, no keyboard shortcuts. On the Mac the window stayed empty (the first connect was
+  missed) and its first launch wanted access to ~/Documents; the stream had no way to cancel connecting or open the
+  menu without a controller or touch. Some messages spoke of "your PC", GeForce Experience or Moonlight.
+- Now: the Apple TV look adapted to touch, pointer and keyboard (`GLLaunchViewController`, `GLStyle`): dimmed art,
+  centred state, capsule Connect/Cancel with the round Settings button, GameLink's pairing panel; Settings is an
+  inset list over the blurred art with switches, pop-up menus and the bitrate slider, kept to a readable width
+  (`GLConnectionSettingsViewController`); controller screens share the look. Hover on buttons and rows; Return
+  connects, Escape cancels or closes Settings, ⌘, opens Settings; the stream's connecting screen has Cancel; Stream >
+  Show Stream Menu (⌃⌥⇧M) and Disconnect (⌃⌥⇧Q) in the Mac menu bar and as iPad shortcuts. iPhone menus turn to
+  portrait (the stream stays landscape); iPad allows split view and Stage Manager. Mac: sandboxed
+  (`GameLink-Mac.entitlements`), no title bar over the art, minimum window size, no document menus. Messages say
+  "host"; the Help button to Moonlight's wiki is gone. tvOS looks the same.
+- Checked: 84 tests; iOS, Mac Catalyst and tvOS builds; iPhone 17 and iPad Pro 11" simulators (both orientations,
+  accessibility text size) and the Mac app, screen by screen; tvOS simulator screens pixel-identical before and
+  after. Not tried: a real stream on iPhone, iPad or Mac, trackpad hover, the keyboard shortcuts during a stream.
+
 ### Controllers have names and a player order
 - Was: two controllers of the same kind looked the same everywhere ("Pro Controller"); button mapping and host type
   were saved per model; player numbers followed connection order.

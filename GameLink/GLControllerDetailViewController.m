@@ -395,7 +395,6 @@ typedef NS_ENUM(NSInteger, GLDetailRow) {
     [self activate:indexPath];
 }
 
-#if TARGET_OS_TV
 // GameLink's look over the Settings backdrop (see GLStyle).
 - (void)tableView:(UITableView*)tableView willDisplayCell:(UITableViewCell*)cell forRowAtIndexPath:(NSIndexPath*)indexPath {
     GLStyleCell(cell);
@@ -418,6 +417,5 @@ typedef NS_ENUM(NSInteger, GLDetailRow) {
     GLStyleTableView(self.tableView);
     self.view.backgroundColor = UIColor.clearColor;
 }
-#endif
 
 @end

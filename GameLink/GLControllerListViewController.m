@@ -198,7 +198,8 @@
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
-    if ([self isEmpty] || section == 1 || (section == 0 && _sections[1].count == 0)) {
+    // Under the last section with rows (once: section 1 is there even when empty).
+    if ([self isEmpty] || (section == 1 && _sections[1].count > 0) || (section == 0 && _sections[1].count == 0)) {
         return @"Each controller keeps its own name, button mapping and host type. When a stream starts, the "
                 "connected controllers become players in the order shown; change it in a controller's Player Order. "
                 "Press a button on a controller to find its row.";
@@ -275,7 +276,6 @@
 }
 #endif
 
-#if TARGET_OS_TV
 // GameLink's look over the Settings backdrop (see GLStyle).
 - (void)tableView:(UITableView*)tableView willDisplayCell:(UITableViewCell*)cell forRowAtIndexPath:(NSIndexPath*)indexPath {
     GLStyleCell(cell);
@@ -298,6 +298,5 @@
     GLStyleTableView(self.tableView);
     self.view.backgroundColor = UIColor.clearColor;
 }
-#endif
 
 @end

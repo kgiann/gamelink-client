@@ -77,7 +77,8 @@ typedef NS_ENUM(NSInteger, GLBackdropStyle) {
 - (instancetype)initWithStyle:(GLBackdropStyle)style;
 @end
 
-// GameLink's look for system tables (settings lists).
+// GameLink's look for system tables (settings lists). Call from
+// viewWillLayoutSubviews too: on iPad and Mac it keeps the rows to a readable width.
 void GLStyleTableView(UITableView* tableView);
 // Call when a row is configured (cellForRow or willDisplayCell)...
 void GLStyleCell(UITableViewCell* cell);
