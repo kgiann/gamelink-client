@@ -5,6 +5,20 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
 
 ## [main]
 
+### Native resolution and aspect ratio
+- Was: only 720p, 1080p and 4K, all 16:9, so the iPad got black bars and the iPhone a narrower picture.
+- Now: Resolution offers Native, Native ¾ and Native ½ at the device's own shape (`GLResolution`): iPad the whole
+  screen, iPhone the landscape area beside the Dynamic Island (safe area), Mac the display's own pixels below the
+  notch (CoreGraphics display modes; at most 3840 wide), plus the
+  16:9 presets; each shows its size ("Native · 2360 × 1640"). Sizes are even; Native is worked out again before each
+  stream (`GLResolution` key). The default bitrate follows the pixel count and frame rate (the away cap still applies).
+  During a stream the Mac window keeps the stream's shape when resized (`GLSetWindowAspectRatio`, via the window's
+  AppKit object), so the picture fills it; an iPad window or full screen keeps the stream size and fits the picture
+  again (`StreamView layoutSubviews`).
+- Checked: unit tests (`GLResolutionTests`); iOS, Mac and tvOS builds. Live to g1: iPhone 17 Pro 2250 × 1206, iPad
+  Air 11" 2360 × 1640, MacBook Air 2560 × 1600: virtual display, capture and HEVC encoder at that size, Big Picture
+  fills it; Mac window held 16:10 while resized mid-stream and resized freely after the stream.
+
 ### Send the away VPN to another device
 - Was: the away VPN had to be typed or imported from a `.mobileconfig` on every device.
 - Now: Settings → Away → Send to Another Device… shares the saved VPN, secrets and certificate included

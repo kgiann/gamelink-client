@@ -183,6 +183,8 @@
 		FB2CBC66775C7F60BFE2701E /* HttpResponse.m in Sources */ = {isa = PBXBuildFile; fileRef = FB9AFD271A7C84ED00872C98 /* HttpResponse.m */; };
 		E8D6FF2DDF6472FF902EC685 /* GLNetworkPath.m in Sources */ = {isa = PBXBuildFile; fileRef = B6E2714261274E30C301A969 /* GLNetworkPath.m */; };
 		4EA5BCF02A8531675044B6CE /* GLNetworkPath.m in Sources */ = {isa = PBXBuildFile; fileRef = B6E2714261274E30C301A969 /* GLNetworkPath.m */; };
+		6D97583B6F17D55CC8810557 /* GLResolution.m in Sources */ = {isa = PBXBuildFile; fileRef = 1FDCF2AE567022AFE6500966 /* GLResolution.m */; };
+		7A69E24BBA3AD14B11C97F2B /* GLResolution.m in Sources */ = {isa = PBXBuildFile; fileRef = 1FDCF2AE567022AFE6500966 /* GLResolution.m */; };
 		8915375C03ED6E66345E6846 /* GLVPNProfile.m in Sources */ = {isa = PBXBuildFile; fileRef = 0593E472D4D4F100073FE5F1 /* GLVPNProfile.m */; };
 		DEE049A2BA24F0447E4CB14C /* GLVPNProfile.m in Sources */ = {isa = PBXBuildFile; fileRef = 0593E472D4D4F100073FE5F1 /* GLVPNProfile.m */; };
 		528413C5B5BF274EDE8C9665 /* GLAwayVPN.m in Sources */ = {isa = PBXBuildFile; fileRef = DDAFE2D8C2941B8B5DA17D9D /* GLAwayVPN.m */; };
@@ -440,6 +442,8 @@
 		FD47A5281E0DBC1458805ACB /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		34236C01B5A605B020913F17 /* GLNetworkPath.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLNetworkPath.h; sourceTree = "<group>"; };
 		B6E2714261274E30C301A969 /* GLNetworkPath.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLNetworkPath.m; sourceTree = "<group>"; };
+		BB81C58D3042306131F3406D /* GLResolution.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLResolution.h; sourceTree = "<group>"; };
+		1FDCF2AE567022AFE6500966 /* GLResolution.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLResolution.m; sourceTree = "<group>"; };
 		FFAE4953313CA3DFA2FB142A /* GLVPNProfile.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLVPNProfile.h; sourceTree = "<group>"; };
 		0593E472D4D4F100073FE5F1 /* GLVPNProfile.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GLVPNProfile.m; sourceTree = "<group>"; };
 		B2C5E4B5264ADDCA4348F9D4 /* GLAwayVPN.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GLAwayVPN.h; sourceTree = "<group>"; };
@@ -553,6 +557,8 @@
 				3B84D27F3458B0473CD4903D /* GLStreamWatch.m */,
 				802EC504AEF6FC88DBFD5AA3 /* GLStreamWatch.h */,
 				0593E472D4D4F100073FE5F1 /* GLVPNProfile.m */,
+				1FDCF2AE567022AFE6500966 /* GLResolution.m */,
+				BB81C58D3042306131F3406D /* GLResolution.h */,
 				FFAE4953313CA3DFA2FB142A /* GLVPNProfile.h */,
 				465C9CAD54D97BDDE4538791 /* GLHostActionsClient.h */,
 				E915E70C384FFDDC8E1FA8FB /* GLHostActions.m */,
@@ -1109,6 +1115,7 @@
 				528413C5B5BF274EDE8C9665 /* GLAwayVPN.m in Sources */,
 				1EF16EB91B0E723F585EADC2 /* GLStreamWatch.m in Sources */,
 				8915375C03ED6E66345E6846 /* GLVPNProfile.m in Sources */,
+				6D97583B6F17D55CC8810557 /* GLResolution.m in Sources */,
 				E8D6FF2DDF6472FF902EC685 /* GLNetworkPath.m in Sources */,
 				3024CA5E1B7DB48C66A27FF2 /* IdManager.m in Sources */,
 				BE246F71BC81ED7F687EFB4B /* Controller.m in Sources */,
@@ -1193,6 +1200,7 @@
 				72AB8760667DACB08DC36FD9 /* GLAwayVPN.m in Sources */,
 				5D5A9A224417A15617093EAC /* GLStreamWatch.m in Sources */,
 				DEE049A2BA24F0447E4CB14C /* GLVPNProfile.m in Sources */,
+				7A69E24BBA3AD14B11C97F2B /* GLResolution.m in Sources */,
 				4EA5BCF02A8531675044B6CE /* GLNetworkPath.m in Sources */,
 				50E2902B941A70EC5C4DF103 /* ConnectionHelper.m in Sources */,
 				8F448F72440C3CB094D02BEA /* DiscoveryManager.m in Sources */,

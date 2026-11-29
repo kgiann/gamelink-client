@@ -7,6 +7,7 @@
 //
 
 #import "StreamView.h"
+#import <AVFoundation/AVFoundation.h>
 #include <Limelight.h>
 #import "DataManager.h"
 #import "ControllerSupport.h"
@@ -198,6 +199,26 @@ static NSString* const kKeyboardSentinel = @"\u200B";
     } else {
         return CGSizeMake(self.bounds.size.width, self.bounds.size.width / streamAspectRatio);
     }
+}
+
+// GameLink: when the view changes size (a Mac or iPad window resized), the
+// stream keeps its size and the picture is fitted again: whole, in its own
+// shape, centred, as the renderer first placed it.
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    if (streamAspectRatio <= 0) {
+        return;
+    }
+    CGSize videoSize = [self getVideoAreaSize];
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    for (CALayer* sublayer in self.layer.sublayers) {
+        if ([sublayer isKindOfClass:AVSampleBufferDisplayLayer.class]) {
+            sublayer.position = CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds));
+            sublayer.bounds = CGRectMake(0, 0, videoSize.width, videoSize.height);
+        }
+    }
+    [CATransaction commit];
 }
 
 - (CGPoint) adjustCoordinatesForVideoArea:(CGPoint)point {

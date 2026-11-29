@@ -7,6 +7,7 @@
 #import "GLControllerListViewController.h"
 #import "GLStreamMenuOverlay.h"
 #import "GLStyle.h"
+#import "GLResolution.h"
 #if TARGET_OS_TV
 #import "GLTopShelfBridge.h"
 #endif
@@ -134,6 +135,7 @@ static const int bitratePresets[] = {
     UITextField* _hostField;
     UITextField* _appNameField;
     UISegmentedControl* _resolutionSelector;
+    NSArray<GLResolutionChoice*>* _resolutionChoices; // one per _resolutionSelector segment
     UISegmentedControl* _framerateSelector;
 #if TARGET_OS_TV
     UISegmentedControl* _bitratePresets;
@@ -256,11 +258,15 @@ static const int bitratePresets[] = {
     }
 #endif
 
-    NSMutableArray* resSegments = [NSMutableArray arrayWithObjects:@"720p", @"1080p", nil];
-    if (VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC)) {
-        [resSegments addObject:@"4K"];
-    }
-    _resolutionSelector = [self makeSelector:resSegments];
+    // Native sizes for this device (none on Apple TV), then the 16:9 presets.
+#if TARGET_OS_TV
+    CGSize native = CGSizeZero;
+#else
+    CGSize native = GLNativeStreamSizeForWindow(self.view.window);
+#endif
+    _resolutionChoices = GLResolutionChoices(native, VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC));
+    _resolutionSelector = [self makeSelector:[_resolutionChoices valueForKey:@"title"]];
+    [_resolutionSelector addTarget:self action:@selector(updateBitrate) forControlEvents:UIControlEventValueChanged];
     NSMutableArray* fpsSegments = [NSMutableArray arrayWithObjects:@"30 FPS", @"60 FPS", nil];
     if ([UIScreen mainScreen].maximumFramesPerSecond > 62) {
         [fpsSegments addObject:@"120 FPS"];
@@ -597,19 +603,14 @@ static const int bitratePresets[] = {
     NSUserDefaults* d = [NSUserDefaults standardUserDefaults];
 
     // Resolution / frame rate / bitrate
+    NSInteger width  = [d integerForKey:kGLWidth] ?: [settings.width integerValue];
     NSInteger height = [d integerForKey:kGLHeight] ?: [settings.height integerValue];
     NSInteger fps    = [d integerForKey:kGLFramerate] ?: [settings.framerate integerValue];
     NSInteger br     = [d integerForKey:kGLBitrate] ?: [settings.bitrate integerValue];
-    if (height == 0) height = 1080;
     if (fps == 0)    fps = 60;
 
-    if (height >= 2160 && _resolutionSelector.numberOfSegments > 2) {
-        _resolutionSelector.selectedSegmentIndex = 2;
-    } else if (height >= 1080) {
-        _resolutionSelector.selectedSegmentIndex = 1;
-    } else {
-        _resolutionSelector.selectedSegmentIndex = 0;
-    }
+    GLResolutionChoice* resolution = GLResolutionPick(_resolutionChoices, [d stringForKey:kGLResolution], width, height);
+    _resolutionSelector.selectedSegmentIndex = [_resolutionChoices indexOfObject:resolution];
 
     if (fps >= 120 && _framerateSelector.numberOfSegments > 2) {
         _framerateSelector.selectedSegmentIndex = 2;
@@ -710,6 +711,7 @@ static const int bitratePresets[] = {
     NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
     [defaults setObject:host forKey:kGLHostAddress];
     [defaults setObject:appName forKey:kGLAppName];
+    [defaults setObject:[self chosenResolution].identifier forKey:kGLResolution];
     [defaults setInteger:[self chosenWidth] forKey:kGLWidth];
     [defaults setInteger:[self chosenHeight] forKey:kGLHeight];
     [defaults setInteger:[self chosenFPS] forKey:kGLFramerate];
@@ -813,40 +815,25 @@ static const int bitratePresets[] = {
     }
 }
 
-- (NSInteger)chosenWidth {
-    switch (_resolutionSelector.selectedSegmentIndex) {
-        case 0: return 1280;
-        case 2: return 3840;
-        default: return 1920;
+- (GLResolutionChoice*)chosenResolution {
+    NSInteger index = _resolutionSelector.selectedSegmentIndex;
+    if (index >= 0 && index < (NSInteger)_resolutionChoices.count) {
+        return _resolutionChoices[index];
     }
+    return GLResolutionPick(_resolutionChoices, nil, 0, 0);
+}
+
+- (NSInteger)chosenWidth {
+    return [self chosenResolution].width;
 }
 
 - (NSInteger)chosenHeight {
-    switch (_resolutionSelector.selectedSegmentIndex) {
-        case 0: return 720;
-        case 2: return 2160;
-        default: return 1080;
-    }
+    return [self chosenResolution].height;
 }
 
+// A new resolution or frame rate sets the bitrate to its default.
 - (void)updateBitrate {
-    NSInteger fps = [self chosenFPS];
-    NSInteger pixels = [self chosenWidth] * [self chosenHeight];
-
-    struct { NSInteger pixels; int factor; } resTable[] = {
-        { 1280*720, 5 }, { 1920*1080, 10 }, { 3840*2160, 40 }, { -1, -1 }
-    };
-
-    float resolutionFactor = 10;
-    for (int i = 0; resTable[i].pixels != -1; i++) {
-        if (pixels <= resTable[i].pixels) {
-            resolutionFactor = resTable[i].factor;
-            break;
-        }
-    }
-
-    float frameRateFactor = (fps <= 60 ? fps : (sqrtf(fps / 60.f) * 60.f)) / 30.f;
-    _bitrate = MIN((NSInteger)roundf(resolutionFactor * frameRateFactor) * 1000, 100000);
+    _bitrate = GLDefaultBitrateKbps([self chosenWidth], [self chosenHeight], [self chosenFPS]);
     [self syncBitrateControlAnimated:YES];
     [self updateBitrateLabel];
 }

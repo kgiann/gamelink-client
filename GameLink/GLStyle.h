@@ -98,4 +98,12 @@ UIButton* GLStyleMenuButton(NSString* accessibilityLabel, NSArray<UIAction*>* ac
 void GLStyleValueRow(UITableViewCell* cell, NSString* title, UIView* value);
 #endif
 
+#if TARGET_OS_MACCATALYST
+// Mac: the window showing `window` resizes only at `aspectRatio` (width,
+// height; any scale) and is reshaped to it now, keeping its width and top
+// edge. CGSizeZero lets it resize freely again. Through the window's AppKit
+// object, which Mac Catalyst doesn't expose.
+void GLSetWindowAspectRatio(UIWindow* _Nullable window, CGSize aspectRatio);
+#endif
+
 NS_ASSUME_NONNULL_END

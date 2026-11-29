@@ -23,6 +23,7 @@
 #import "DiscoveryWorker.h"
 #import "GLNetworkPath.h"
 #import "GLAwayVPN.h"
+#import "GLResolution.h"
 #import "GLStreamWatch.h"
 #import "WakeOnLanManager.h"
 #import "ControllerSupport.h"
@@ -670,6 +671,10 @@ static void GLResetDisplayMode(void) {
 
     _connecting = YES;
     [self updateUI:GLStateConnecting status:@"Connecting…" detail:hostAddress];
+#if !TARGET_OS_TV
+    // The Native size, for prepareStreamConfigForApp (off the main thread).
+    GLNativeStreamSizeForWindow(self.view.window);
+#endif
     GLPreSwitchDisplayMode();
 
     // A game launch left over from an attempt that never streamed must not
@@ -923,12 +928,18 @@ static void GLResetDisplayMode(void) {
     // User-facing values come from NSUserDefaults (durable on tvOS); the rest use
     // the Core Data defaults.
     NSUserDefaults* d = [NSUserDefaults standardUserDefaults];
-    NSInteger width  = [d integerForKey:kGLWidth]     ?: [settings.width intValue];
-    NSInteger height = [d integerForKey:kGLHeight]    ?: [settings.height intValue];
+    NSInteger savedWidth  = [d integerForKey:kGLWidth]  ?: [settings.width intValue];
+    NSInteger savedHeight = [d integerForKey:kGLHeight] ?: [settings.height intValue];
+#if TARGET_OS_TV
+    CGSize native = CGSizeZero;
+#else
+    CGSize native = GLLastNativeStreamSize();
+#endif
+    CGSize size = GLResolutionStreamSize([d stringForKey:kGLResolution], savedWidth, savedHeight, native);
+    NSInteger width  = (NSInteger)size.width;
+    NSInteger height = (NSInteger)size.height;
     NSInteger fps    = [d integerForKey:kGLFramerate] ?: [settings.framerate intValue];
     NSInteger bitrate = [d integerForKey:kGLBitrate]  ?: [settings.bitrate intValue];
-    if (width == 0)   width = 1920;
-    if (height == 0)  height = 1080;
     if (fps == 0)     fps = 60;
     if (bitrate == 0) bitrate = 10000;
 
@@ -939,6 +950,7 @@ static void GLResetDisplayMode(void) {
     _streamConfig.height = (int)height;
     _streamConfig.width = (int)width;
     _streamConfig.bitRate = (int)bitrate;
+    Log(LOG_I, @"Stream size %ldx%ld (%@), %ld kbps", (long)width, (long)height, [d stringForKey:kGLResolution] ?: @"saved size", (long)bitrate);
     if ([GLNetworkPath current].kind == GLNetworkPathVPN) {
         NSInteger away = [d integerForKey:kGLAwayBitrate] ?: kGLAwayBitrateDefault;
         _streamConfig.bitRate = (int)MIN(bitrate, away);

@@ -68,6 +68,7 @@
     UIView *_backgroundImageView;
     StreamView *_streamView;
     UIScrollView *_scrollView;
+    CGSize _laidOutSize;  // the view size the stream view was last fitted to
     BOOL _userIsInteracting;
     CGSize _keyboardSize;
     
@@ -252,6 +253,43 @@
     return [super preferredFocusEnvironments];
 }
 #endif
+
+
+#if TARGET_OS_MACCATALYST
+// GameLink: while streaming, the Mac window keeps the stream's shape, so the
+// picture fills it at any size (full screen fits it to the screen instead).
+- (void)viewDidAppear:(BOOL)animated
+{
+    [super viewDidAppear:animated];
+    GLSetWindowAspectRatio(self.view.window, CGSizeMake(self.streamConfig.width, self.streamConfig.height));
+}
+
+- (void)viewWillDisappear:(BOOL)animated
+{
+    [super viewWillDisappear:animated];
+    GLSetWindowAspectRatio(self.view.window, CGSizeZero);
+}
+#endif
+
+// GameLink: an iPad window resized mid-stream, or the Mac window going full
+// screen. The stream keeps its size (no renegotiation); the stream view follows
+// the window and fits the picture again (StreamView layoutSubviews).
+- (void)viewDidLayoutSubviews
+{
+    [super viewDidLayoutSubviews];
+    CGSize size = self.view.bounds.size;
+    if (_streamView == nil || CGSizeEqualToSize(size, _laidOutSize)) {
+        return;
+    }
+    _laidOutSize = size;
+    if (_scrollView != nil) {
+        [_scrollView setZoomScale:1.0 animated:NO];
+        _scrollView.frame = self.view.bounds;
+        _streamView.frame = _scrollView.bounds;
+    } else {
+        _streamView.frame = self.view.bounds;
+    }
+}
 
 
 - (void)viewDidLoad

@@ -3,7 +3,7 @@
 # UIKit or device (hold-Select timing, Siri Remote navigation, host actions
 # parsing, the Top Shelf model: Steam library, ordering, cache, links; controller
 # records: matching, names, player order; mouse mode rules; network path
-# decisions; VPN profile import). The Xcode project
+# decisions; VPN profile import; stream sizes and default bitrate). The Xcode project
 # has no test target, so this compiles an XCTest bundle with clang directly.
 #
 #   GameLinkTests/run-tests.sh
@@ -41,6 +41,7 @@ xcrun clang -fobjc-arc -bundle -isysroot "$SDK" \
     "$ROOT/Limelight/Input/GLMouseMode.m" \
     "$ROOT/Limelight/Network/GLNetworkPath.m" \
     "$ROOT/GameLink/GLVPNProfile.m" \
+    "$ROOT/GameLink/GLResolution.m" \
     "$ROOT/GameLinkTests/SelectHoldTrackerTests.m" \
     "$ROOT/GameLinkTests/RemoteNavTrackerTests.m" \
     "$ROOT/GameLinkTests/GLHostActionsTests.m" \
@@ -49,6 +50,7 @@ xcrun clang -fobjc-arc -bundle -isysroot "$SDK" \
     "$ROOT/GameLinkTests/GLMouseModeTests.m" \
     "$ROOT/GameLinkTests/GLNetworkPathTests.m" \
     "$ROOT/GameLinkTests/GLVPNProfileTests.m" \
+    "$ROOT/GameLinkTests/GLResolutionTests.m" \
     -o "$OUT/GameLinkTests.xctest/Contents/MacOS/GameLinkTests"
 
 xcrun xctest "$OUT/GameLinkTests.xctest"

@@ -526,3 +526,56 @@ void GLStyleValueRow(UITableViewCell* cell, NSString* title, UIView* value) {
     ]];
 }
 #endif
+
+#if TARGET_OS_MACCATALYST
+// The NSWindow hosting `window`: AppKit lists its UIWindows as uiWindows.
+static id GLHostWindow(UIWindow* window) {
+    id app = [NSClassFromString(@"NSApplication") valueForKey:@"sharedApplication"];
+    for (id hostWindow in [app valueForKey:@"windows"]) {
+        @try {
+            if ([[hostWindow valueForKey:@"uiWindows"] containsObject:window]) {
+                return hostWindow;
+            }
+        } @catch (NSException* exception) {
+            // Not a UIKit-hosting window (a panel, the menu bar's windows).
+        }
+    }
+    return nil;
+}
+
+void GLSetWindowAspectRatio(UIWindow* window, CGSize aspectRatio) {
+    id hostWindow = window != nil ? GLHostWindow(window) : nil;
+    if (hostWindow == nil) {
+        return;
+    }
+    @try {
+        if (aspectRatio.width <= 0 || aspectRatio.height <= 0) {
+            // Resize increments and the aspect ratio replace each other.
+            [hostWindow setValue:[NSValue valueWithCGSize:CGSizeMake(1, 1)] forKey:@"contentResizeIncrements"];
+            return;
+        }
+        [hostWindow setValue:[NSValue valueWithCGSize:aspectRatio] forKey:@"contentAspectRatio"];
+        if ([[hostWindow valueForKey:@"styleMask"] unsignedIntegerValue] & (1 << 14)) {
+            return; // NSWindowStyleMaskFullScreen: the screen decides
+        }
+        // Reshape now: same width and top edge (AppKit's origin is bottom left).
+        CGRect frame = [[hostWindow valueForKey:@"frame"] CGRectValue];
+        CGFloat height = round(frame.size.width * aspectRatio.height / aspectRatio.width);
+        CGRect newFrame = CGRectMake(frame.origin.x, CGRectGetMaxY(frame) - height, frame.size.width, height);
+        SEL setFrame = NSSelectorFromString(@"setFrame:display:animate:");
+        NSMethodSignature* signature = [hostWindow methodSignatureForSelector:setFrame];
+        if (signature == nil || CGRectEqualToRect(frame, newFrame)) {
+            return;
+        }
+        NSInvocation* invocation = [NSInvocation invocationWithMethodSignature:signature];
+        invocation.selector = setFrame;
+        BOOL display = YES, animate = YES;
+        [invocation setArgument:&newFrame atIndex:2];
+        [invocation setArgument:&display atIndex:3];
+        [invocation setArgument:&animate atIndex:4];
+        [invocation invokeWithTarget:hostWindow];
+    } @catch (NSException* exception) {
+        // AppKit changed: the window just resizes freely.
+    }
+}
+#endif
