@@ -73,13 +73,13 @@ static CFAbsoluteTime gReconnectKeyTime;
         return;
     }
     else if (pairStatus == NULL || appversion == NULL || serverState == NULL) {
-        [_callbacks launchFailed:@"Failed to connect to PC"];
+        [_callbacks launchFailed:@"Failed to connect to the host"];
         return;
     }
     
     if (![pairStatus isEqualToString:@"1"]) {
         // Not paired
-        [_callbacks launchFailed:@"Device not paired to PC"];
+        [_callbacks launchFailed:@"This device is not paired with the host"];
         return;
     }
     
@@ -89,7 +89,7 @@ static CFAbsoluteTime gReconnectKeyTime;
         // We can't directly identify Pascal, but we can look for HEVC Main10 which was added in the same generation.
         NSString* codecSupport = [serverInfoResp getStringTag:@"ServerCodecModeSupport"];
         if (codecSupport == nil || !([codecSupport intValue] & 0x200)) {
-            [_callbacks launchFailed:@"Your host PC's GPU doesn't support streaming video resolutions over 4K."];
+            [_callbacks launchFailed:@"The host's graphics card can't stream resolutions above 4K."];
             return;
         }
     }

@@ -73,7 +73,7 @@
         // Special case handling an audio capture error which GFE doesn't
         // provide any useful status message for.
         self.statusCode = 418;
-        self.statusMessage = @"Missing audio capture device. Reinstalling GeForce Experience should resolve this error.";
+        self.statusMessage = @"The host has no audio capture device.";
     }
 
     node = node->children;

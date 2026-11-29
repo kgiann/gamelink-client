@@ -58,7 +58,7 @@
 		<string>_nvstream._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>${INFOPLIST_KEY_CFBundleDisplayName} uses the local network to connect to your gaming PC for streaming.</string>
+	<string>${INFOPLIST_KEY_CFBundleDisplayName} uses the local network to connect to your game host for streaming.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
