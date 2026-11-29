@@ -5,6 +5,14 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
 
 ## [main]
 
+### Asks before joining another device's stream
+- Was: a second device connected straight into the stream another device was watching: the host gave it the same
+  screen (at the first device's resolution and HDR) and the two devices' controllers got in each other's way.
+- Now: before streaming, the app asks the host who is streaming (`/gamelink/status` clients); if another device is,
+  "Already Streaming" names it and offers Cancel (default) or Stream Here Too (`GLLaunchViewController
+  checkOtherStreamsWithGeneration:`). Hosts that do not say (no status permission) stream as before.
+- Checked: iOS, Mac Catalyst and tvOS builds; the question on the iPhone simulator. Not tried against two real devices.
+
 ### iPhone, iPad and Mac screens in GameLink's look
 - Was: iPhone, iPad and Mac kept Moonlight's layout: the undimmed art with system-blue text buttons and a gear in
   the corner, pairing in an alert, Settings as a fixed-width page of segmented controls (cut off on iPhone in

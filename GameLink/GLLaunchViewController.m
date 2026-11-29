@@ -304,11 +304,12 @@ static void GLResetDisplayMode(void) {
     NSInteger                 _connectGeneration;
     NSInteger                 _pendingPairGen;
 
-#if TARGET_OS_TV
-    // A Top Shelf pick waiting for the connection, and the question asked
-    // about it (dismissed if the connection is cancelled).
-    GLTopShelfLink*           _pendingLink;
+    // A question asked before streaming (another device streams, a Top Shelf
+    // pick); dismissed if the connection is cancelled.
     UIAlertController*        _choiceAlert;
+#if TARGET_OS_TV
+    // A Top Shelf pick waiting for the connection.
+    GLTopShelfLink*           _pendingLink;
 #endif
 }
 
@@ -778,9 +779,11 @@ static void GLResetDisplayMode(void) {
 #if TARGET_OS_TV
             GLTopShelfLink* link = self->_pendingLink;
             self->_pendingLink = nil;
-            [self resolveTopShelfLink:link generation:gen then:startStream];
+            [self checkOtherStreamsWithGeneration:gen then:^{
+                [self resolveTopShelfLink:link generation:gen then:startStream];
+            }];
 #else
-            startStream();
+            [self checkOtherStreamsWithGeneration:gen then:startStream];
 #endif
         });
     });
@@ -920,6 +923,69 @@ static void GLResetDisplayMode(void) {
 #endif
 }
 
+#pragma mark - Questions before streaming
+
+- (void)showChoice:(UIAlertController*)alert {
+    _choiceAlert = alert;
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (UIAlertAction*)choiceAction:(NSString*)title style:(UIAlertActionStyle)style handler:(void (^)(void))handler {
+    return [UIAlertAction actionWithTitle:title style:style handler:^(UIAlertAction* action) {
+        self->_choiceAlert = nil;
+        handler();
+    }];
+}
+
+- (void)streamDeclinedWithGeneration:(NSInteger)gen {
+    if (gen != _connectGeneration) return;
+    _connecting = NO;
+    GLResetDisplayMode();
+    [self updateUI:GLStateStreamEnded status:@"Not Started" detail:GL_PRESS @" Connect to stream."];
+}
+
+// Another device already streaming from the host: a second stream joins it
+// (the host's one display, at the first device's resolution and HDR) and the
+// two devices' controllers get in each other's way. Ask first; Cancel is the
+// default. Hosts that do not say who streams (no status permission, older
+// host, no answer) just stream.
+- (void)checkOtherStreamsWithGeneration:(NSInteger)gen then:(void (^)(void))startStream {
+    GLHostActionsClient* client = [[GLHostActionsClient alloc] initWithStreamConfig:_streamConfig];
+    [client fetchCapabilities:^(GLHostCapabilities* caps, NSString* error) {
+        if (gen != self->_connectGeneration) return;
+        if (![caps allows:GLHostActionStatus]) {
+            startStream();
+            return;
+        }
+        [client fetchStatus:^(GLHostStatus* status, NSString* statusError) {
+            if (gen != self->_connectGeneration) return;
+            NSArray<NSString*>* others = [[NSOrderedSet orderedSetWithArray:status.clients ?: @[]] array];
+            if (others.count == 0) {
+                startStream();
+                return;
+            }
+            [self askAboutOtherStreams:others generation:gen then:startStream];
+        }];
+    }];
+}
+
+- (void)askAboutOtherStreams:(NSArray<NSString*>*)others generation:(NSInteger)gen then:(void (^)(void))startStream {
+    NSString* who = others.count == 1 ? [NSString stringWithFormat:@"“%@” is", others.firstObject]
+                                      : [NSString stringWithFormat:@"“%@” are", [others componentsJoinedByString:@"” and “"]];
+    UIAlertController* alert = [UIAlertController
+        alertControllerWithTitle:@"Already Streaming"
+                         message:[NSString stringWithFormat:@"%@ streaming from the host. Streaming here too shares that screen "
+                                                             "and its controllers, so neither works well.", who]
+                  preferredStyle:UIAlertControllerStyleAlert];
+    UIAlertAction* cancel = [self choiceAction:@"Cancel" style:UIAlertActionStyleCancel handler:^{
+        [self streamDeclinedWithGeneration:gen];
+    }];
+    [alert addAction:cancel];
+    [alert addAction:[self choiceAction:@"Stream Here Too" style:UIAlertActionStyleDestructive handler:startStream]];
+    alert.preferredAction = cancel;
+    [self showChoice:alert];
+}
+
 #pragma mark - Top Shelf
 
 #if TARGET_OS_TV
@@ -941,24 +1007,6 @@ static void GLResetDisplayMode(void) {
     } else {
         _streamingState = GLStreamingStateSuspended; // applicationDidBecomeActive connects
     }
-}
-
-- (void)showTopShelfChoice:(UIAlertController*)alert {
-    _choiceAlert = alert;
-    [self presentViewController:alert animated:YES completion:nil];
-}
-
-- (UIAlertAction*)choiceAction:(NSString*)title style:(UIAlertActionStyle)style handler:(void (^)(void))handler {
-    return [UIAlertAction actionWithTitle:title style:style handler:^(UIAlertAction* action) {
-        self->_choiceAlert = nil;
-        handler();
-    }];
-}
-
-- (void)topShelfPickCancelledWithGeneration:(NSInteger)gen {
-    if (gen != _connectGeneration) return;
-    _connecting = NO;
-    [self updateUI:GLStateStreamEnded status:@"Not Started" detail:GL_PRESS @" Connect to stream."];
 }
 
 // Decides what a Top Shelf pick means once the host answers:
@@ -1004,7 +1052,7 @@ static void GLResetDisplayMode(void) {
                                                                            message:[GLTopShelfLink explanationForMissing:missing]
                                                                     preferredStyle:UIAlertControllerStyleAlert];
             [alert addAction:[self choiceAction:@"Continue" style:UIAlertActionStyleDefault handler:startStream]];
-            [self showTopShelfChoice:alert];
+            [self showChoice:alert];
             return;
         }
 
@@ -1022,9 +1070,9 @@ static void GLResetDisplayMode(void) {
                                                                     preferredStyle:UIAlertControllerStyleAlert];
             [alert addAction:[self choiceAction:@"Open Big Picture" style:UIAlertActionStyleDefault handler:startStream]];
             [alert addAction:[self choiceAction:@"Cancel" style:UIAlertActionStyleCancel handler:^{
-                [self topShelfPickCancelledWithGeneration:gen];
+                [self streamDeclinedWithGeneration:gen];
             }]];
-            [self showTopShelfChoice:alert];
+            [self showChoice:alert];
             return;
         }
 
@@ -1069,9 +1117,9 @@ static void GLResetDisplayMode(void) {
             [alert addAction:[self choiceAction:[NSString stringWithFormat:@"Continue %@", other]
                                           style:UIAlertActionStyleDefault handler:startStream]];
             [alert addAction:[self choiceAction:@"Cancel" style:UIAlertActionStyleCancel handler:^{
-                [self topShelfPickCancelledWithGeneration:gen];
+                [self streamDeclinedWithGeneration:gen];
             }]];
-            [self showTopShelfChoice:alert];
+            [self showChoice:alert];
         }];
     }];
 }
@@ -1098,12 +1146,10 @@ static void GLResetDisplayMode(void) {
     _connecting = NO;
     GLResetDisplayMode();
     [_opQueue cancelAllOperations];
-#if TARGET_OS_TV
     if (_choiceAlert) {
         [_choiceAlert dismissViewControllerAnimated:NO completion:nil];
         _choiceAlert = nil;
     }
-#endif
     if (_pairAlert) {
         [_pairAlert dismissViewControllerAnimated:NO completion:nil];
         _pairAlert = nil;
