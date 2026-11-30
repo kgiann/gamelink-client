@@ -5,6 +5,16 @@ GameLink's changes on top of moonlight-ios, newest first. Each entry says what w
 
 ## [main]
 
+### On-screen controls on iPad with an idle keyboard or mouse
+- Was: Auto on-screen controls never showed on an iPad Air (M3) without a controller: Auto turns them off whenever
+  iPadOS reports a keyboard or mouse (`GCKeyboard.coalescedKeyboard`, `GCMouse.mice`), even one not in use.
+- Now: on iPad a keyboard or mouse hides them only once it is used in the stream (a hardware key, a mouse move or
+  click, a pointer click: `ControllerSupport keyboardOrMouseUsed`); each stream starts with the controls. iPhone
+  (ignores them) and Apple TV are unchanged.
+- Checked: unit tests; iOS, Mac and tvOS builds. On the iPad Air (M3) with nothing attached, Auto saw a mouse
+  (`mouse CoreDevice touchscreenGesture; keyboard 0, mouse 1`, the Mac's developer connection) and now shows the
+  full controls (confirmed in a stream).
+
 ### Native resolution and aspect ratio
 - Was: only 720p, 1080p and 4K, all 16:9, so the iPad got black bars and the iPhone a narrower picture.
 - Now: Resolution offers Native, Native ¾ and Native ½ at the device's own shape (`GLResolution`): iPad the whole

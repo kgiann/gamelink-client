@@ -1034,16 +1034,38 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
     }
 }
 
+// A keyboard or mouse was used during this stream (GameLink, iPad: see below).
+static BOOL sKeyboardOrMouseUsed;
+
 // Whether a keyboard or mouse makes Auto hide the on-screen controls. GameLink:
 // not on iPhone, which reports a mouse with none attached (an iPhone 17 Pro:
 // "CoreDevice touchscreenGesture", from its developer connection to a Mac); a
-// phone is played by touch.
+// phone is played by touch. On iPad only once one is used in the stream: an
+// iPad Air (M3) showed no controls with nothing in use (a paired keyboard or
+// mouse that is idle, or a phantom like the iPhone's).
 +(BOOL) keyboardOrMouseHidesOnScreenControls {
 #if TARGET_OS_TV
     return [ControllerSupport hasKeyboardOrMouse];
 #else
-    return UIDevice.currentDevice.userInterfaceIdiom != UIUserInterfaceIdiomPhone && [ControllerSupport hasKeyboardOrMouse];
+    return UIDevice.currentDevice.userInterfaceIdiom != UIUserInterfaceIdiomPhone && sKeyboardOrMouseUsed && [ControllerSupport hasKeyboardOrMouse];
 #endif
+}
+
+// A key was pressed or the mouse moved/clicked: from now on in this stream a
+// keyboard or mouse hides Auto on-screen controls (iPad).
+-(void) keyboardOrMouseUsed {
+    if (sKeyboardOrMouseUsed) {
+        return;
+    }
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self keyboardOrMouseUsed];
+        });
+        return;
+    }
+    sKeyboardOrMouseUsed = YES;
+    Log(LOG_I, @"Keyboard or mouse used");
+    [self updateAutoOnScreenControlMode];
 }
 
 +(BOOL) hasKeyboardOrMouse {
@@ -1617,6 +1639,7 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
 
 -(void) registerMouseCallbacks:(GCMouse*) mouse API_AVAILABLE(ios(14.0)) {
     mouse.mouseInput.mouseMovedHandler = ^(GCMouseInput * _Nonnull mouse, float deltaX, float deltaY) {
+        [self keyboardOrMouseUsed];
         if (self->_inputCaptured || !GLMouseForwardingEnabled() || !GLRelativeMouseEnabled()) {
             // The stream menu is open, mouse mode is off, or the pointer is
             // not captured (StreamView sends its position instead)
@@ -1637,16 +1660,19 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
     };
     
     mouse.mouseInput.leftButton.pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
+        [self keyboardOrMouseUsed];
         if (!(pressed && self->_inputCaptured) && GLMouseForwardingEnabled() && GLRelativeMouseEnabled()) {
             LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_LEFT);
         }
     };
     mouse.mouseInput.middleButton.pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
+        [self keyboardOrMouseUsed];
         if (!(pressed && self->_inputCaptured) && GLMouseForwardingEnabled() && GLRelativeMouseEnabled()) {
             LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_MIDDLE);
         }
     };
     mouse.mouseInput.rightButton.pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
+        [self keyboardOrMouseUsed];
         if (!(pressed && self->_inputCaptured) && GLMouseForwardingEnabled() && GLRelativeMouseEnabled()) {
             LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_RIGHT);
         }
@@ -1896,6 +1922,7 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
     _multiController = streamConfig.multiController;
     _swapABXYButtons = streamConfig.swapABXYButtons;
     _delegate = delegate;
+    sKeyboardOrMouseUsed = NO;
     _hostClient = [[GLHostActionsClient alloc] initWithStreamConfig:streamConfig];
 
     // Player order: connected pads take slots in the order the user chose
@@ -2200,6 +2227,8 @@ _Static_assert(RemoteNavButtonUp == UP_FLAG && RemoteNavButtonDown == DOWN_FLAG 
 
 -(void) cleanup
 {
+    sKeyboardOrMouseUsed = NO;
+    
     NSTimer* cursorTimer = _cursorTimer;
     _cursorTimer = nil;
     dispatch_async(dispatch_get_main_queue(), ^{

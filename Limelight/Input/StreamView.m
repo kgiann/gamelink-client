@@ -28,6 +28,7 @@ static NSString* const kKeyboardSentinel = @"\u200B";
 
 @implementation StreamView {
     OnScreenControls* onScreenControls;
+    __weak ControllerSupport* controllerSupport;
     
     KeyboardInputField* keyInputField;
     BOOL isInputingText;
@@ -64,6 +65,7 @@ static NSString* const kKeyboardSentinel = @"\u200B";
      interactionDelegate:(id<UserInteractionDelegate>)interactionDelegate
                   config:(StreamConfiguration*)streamConfig {
     self->interactionDelegate = interactionDelegate;
+    self->controllerSupport = controllerSupport;
     self->streamAspectRatio = (float)streamConfig.width / (float)streamConfig.height;
     
     TemporarySettings* settings = [[[DataManager alloc] init] getSettings];
@@ -502,6 +504,7 @@ static NSString* const kKeyboardSentinel = @"\u200B";
     if (@available(iOS 13.4, *)) {
         UITouch* touch = [touches anyObject];
         if (touch.type == UITouchTypeIndirectPointer) {
+            [controllerSupport keyboardOrMouseUsed];
             if (!GLMouseForwardingEnabled()) {
                 // Mouse mode is off: the click is not the host's.
                 return YES;
@@ -714,6 +717,10 @@ static NSString* const kKeyboardSentinel = @"\u200B";
     
     if (@available(iOS 13.4, tvOS 13.4, *)) {
         for (UIPress* press in presses) {
+            if (press.key != nil) {
+                // A hardware key: the keyboard is in use (Auto on-screen controls)
+                [controllerSupport keyboardOrMouseUsed];
+            }
             if ([self.remoteNav handlePress:press down:YES]) {
                 handled = YES;
                 continue;

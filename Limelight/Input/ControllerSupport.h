@@ -63,6 +63,10 @@
 // A hardware keyboard or a mouse/trackpad is connected (GCKeyboard / GCMouse).
 +(BOOL) hasKeyboardOrMouse;
 
+// A hardware key was pressed or the mouse/trackpad used in this stream. On iPad
+// Auto on-screen controls hide for a keyboard or mouse only after this.
+-(void) keyboardOrMouseUsed;
+
 -(NSUInteger) getConnectedGamepadCount;
 
 // Seconds Select must be held on its own to open the menu (selectHoldCompleted).
